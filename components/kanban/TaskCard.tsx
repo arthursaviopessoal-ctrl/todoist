@@ -1,0 +1,97 @@
+"use client";
+
+import { Draggable } from "@hello-pangea/dnd";
+import { CheckCircle2, Clock, Folder, Flag } from "lucide-react";
+import { TagBadge } from "@/components/ui/TagBadge";
+import type { TaskWithTags } from "@/types/database";
+
+interface TaskCardProps {
+  task: TaskWithTags;
+  index: number;
+  onComplete: (id: string) => void;
+  onEdit: (task: TaskWithTags) => void;
+}
+
+const priorityColors = {
+  1: "#ef4444",
+  2: "#f59e0b",
+  3: "#3b82f6",
+  4: "#6b7280",
+};
+
+export function TaskCard({ task, index, onComplete, onEdit }: TaskCardProps) {
+  const priorityColor = priorityColors[task.priority_level as keyof typeof priorityColors] ?? "#6b7280";
+
+  return (
+    <Draggable draggableId={task.id} index={index}>
+      {(provided, snapshot) => (
+        <div
+          ref={provided.innerRef}
+          {...provided.draggableProps}
+          {...provided.dragHandleProps}
+          className={[
+            "group relative rounded-xl border border-slate-800 bg-slate-900 p-3.5 shadow-sm",
+            "transition-all duration-150 cursor-grab active:cursor-grabbing",
+            snapshot.isDragging ? "shadow-xl shadow-black/50 ring-1 ring-emerald-500/30 scale-[1.02]" : "hover:border-slate-700",
+          ].join(" ")}
+        >
+          {/* Priority indicator */}
+          <div
+            className="absolute left-0 top-3 bottom-3 w-0.5 rounded-full"
+            style={{ backgroundColor: priorityColor }}
+          />
+
+          <div className="flex items-start gap-2.5 pl-2">
+            {/* Complete button */}
+            <button
+              onClick={(e) => { e.stopPropagation(); onComplete(task.id); }}
+              className="mt-0.5 flex-shrink-0 text-slate-600 hover:text-emerald-400 transition-colors active:scale-[0.98]"
+              aria-label="Marcar como concluída"
+            >
+              <CheckCircle2 className="h-[18px] w-[18px]" />
+            </button>
+
+            <div className="flex-1 min-w-0 cursor-pointer" onClick={() => onEdit(task)}>
+              <p className="text-sm font-medium text-slate-100 leading-snug">{task.title}</p>
+
+              {task.description && (
+                <p className="mt-1 text-xs text-slate-500 line-clamp-2">{task.description}</p>
+              )}
+
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                {task.execution_date && (
+                  <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+                    <Clock className="h-3 w-3" />
+                    {new Date(task.execution_date).toLocaleTimeString("pt-BR", {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </span>
+                )}
+
+                {task.project && (
+                  <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+                    <span
+                      className="h-1.5 w-1.5 rounded-full"
+                      style={{ backgroundColor: task.project.color }}
+                    />
+                    <span className="truncate max-w-[80px]">{task.project.name}</span>
+                  </span>
+                )}
+
+                <span className="inline-flex items-center gap-1 text-xs" style={{ color: priorityColor }}>
+                  <Flag className="h-3 w-3" />
+                  P{task.priority_level}
+                </span>
+
+                {task.tags.map((tag) => (
+                  <TagBadge key={tag.id} name={tag.name} color={tag.color} />
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </Draggable>
+  );
+}

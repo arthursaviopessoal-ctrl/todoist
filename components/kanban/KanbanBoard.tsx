@@ -1,0 +1,185 @@
+"use client";
+
+import { useState, useOptimistic, useTransition } from "react";
+import { DragDropContext, Droppable, type DropResult } from "@hello-pangea/dnd";
+import { Plus } from "lucide-react";
+import { TaskCard } from "./TaskCard";
+import { AddTaskModal } from "@/components/tasks/AddTaskModal";
+import { TaskEditModal } from "@/components/tasks/TaskEditModal";
+import { completeTask } from "@/lib/actions/actions";
+import type { TaskWithTags, Project, Tag } from "@/types/database";
+
+interface KanbanBoardProps {
+  initialTasks: TaskWithTags[];
+  projects: Project[];
+  tags: Tag[];
+}
+
+const COLUMN_ORDER = [
+  "Sucesso Extremo",
+  "Lista do Sucesso",
+  "Criativo",
+  "Operacional",
+  "Faço depois",
+];
+
+function groupByTag(tasks: TaskWithTags[]) {
+  const groups: Record<string, { label: string; color: string; tasks: TaskWithTags[] }> = {
+    untagged: { label: "Sem tag", color: "#475569", tasks: [] },
+  };
+
+  for (const task of tasks) {
+    if (task.tags.length === 0) {
+      groups.untagged.tasks.push(task);
+    } else {
+      const tag = task.tags[0];
+      if (!groups[tag.id]) {
+        groups[tag.id] = { label: tag.name, color: tag.color, tasks: [] };
+      }
+      groups[tag.id].tasks.push(task);
+    }
+  }
+
+  const entries = Object.entries(groups).filter(([, g]) => g.tasks.length > 0);
+
+  // Sort by fixed order; unknown tags go to the end, untagged goes last
+  entries.sort(([idA, a], [idB, b]) => {
+    if (idA === "untagged") return 1;
+    if (idB === "untagged") return -1;
+    const iA = COLUMN_ORDER.indexOf(a.label);
+    const iB = COLUMN_ORDER.indexOf(b.label);
+    if (iA === -1 && iB === -1) return a.label.localeCompare(b.label);
+    if (iA === -1) return 1;
+    if (iB === -1) return -1;
+    return iA - iB;
+  });
+
+  return entries;
+}
+
+export function KanbanBoard({ initialTasks, projects, tags }: KanbanBoardProps) {
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [editingTask, setEditingTask] = useState<TaskWithTags | null>(null);
+  const [, startTransition] = useTransition();
+
+  const [optimisticTasks, removeOptimisticTask] = useOptimistic(
+    initialTasks,
+    (state: TaskWithTags[], completedId: string) =>
+      state.filter((t) => t.id !== completedId)
+  );
+
+  function handleComplete(id: string) {
+    startTransition(async () => {
+      removeOptimisticTask(id);
+      await completeTask(id);
+    });
+  }
+
+  function handleDragEnd(result: DropResult) {
+    if (!result.destination) return;
+  }
+
+  const groups = groupByTag(optimisticTasks);
+
+  return (
+    <div className="flex h-full flex-col">
+      {/* Header */}
+      <div className="flex items-center justify-between border-b border-slate-800 px-6 py-4">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-100">Tarefas do dia</h2>
+          <p className="text-sm text-slate-500">
+            {new Date().toLocaleDateString("pt-BR", {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+            })}
+          </p>
+        </div>
+        <button
+          onClick={() => setShowAddModal(true)}
+          className="inline-flex items-center gap-2 rounded-lg border border-emerald-600 bg-emerald-600/20 px-3 py-2 text-sm font-medium text-emerald-400 hover:bg-emerald-600/30 transition-colors active:scale-[0.98]"
+        >
+          <Plus className="h-4 w-4" />
+          Nova tarefa
+        </button>
+      </div>
+
+      {/* Kanban lanes */}
+      <div className="flex-1 overflow-x-auto px-6 py-4">
+        {optimisticTasks.length === 0 ? (
+          <div className="flex flex-col items-center justify-center h-64 text-center">
+            <div className="text-4xl mb-3">✅</div>
+            <p className="text-slate-400 font-medium">Tudo em dia!</p>
+            <p className="text-sm text-slate-600 mt-1">Nenhuma tarefa para hoje.</p>
+          </div>
+        ) : (
+          <DragDropContext onDragEnd={handleDragEnd}>
+            <div className="flex gap-4 h-full min-h-[400px]">
+              {groups.map(([laneId, group]) => (
+                <div
+                  key={laneId}
+                  className="flex w-72 flex-shrink-0 flex-col rounded-xl border border-slate-800 bg-slate-900/40"
+                >
+                  <div className="flex items-center gap-2 border-b border-slate-800 px-3 py-2.5">
+                    <span
+                      className="h-2 w-2 rounded-full flex-shrink-0"
+                      style={{ backgroundColor: group.color }}
+                    />
+                    <span className="text-sm font-medium text-slate-300 truncate">
+                      {group.label}
+                    </span>
+                    <span className="ml-auto text-xs text-slate-600 bg-slate-800 rounded-full px-1.5 py-0.5">
+                      {group.tasks.length}
+                    </span>
+                  </div>
+
+                  <Droppable droppableId={laneId}>
+                    {(provided, snapshot) => (
+                      <div
+                        ref={provided.innerRef}
+                        {...provided.droppableProps}
+                        className={[
+                          "flex flex-1 flex-col gap-2 p-2 overflow-y-auto transition-colors",
+                          snapshot.isDraggingOver ? "bg-emerald-950/20" : "",
+                        ].join(" ")}
+                      >
+                        {group.tasks.map((task, idx) => (
+                          <TaskCard
+                            key={task.id}
+                            task={task}
+                            index={idx}
+                            onComplete={handleComplete}
+                            onEdit={setEditingTask}
+                          />
+                        ))}
+                        {provided.placeholder}
+                      </div>
+                    )}
+                  </Droppable>
+                </div>
+              ))}
+            </div>
+          </DragDropContext>
+        )}
+      </div>
+
+      {showAddModal && (
+        <AddTaskModal
+          projects={projects}
+          tags={tags}
+          onClose={() => setShowAddModal(false)}
+          defaultDate={new Date().toISOString().slice(0, 16)}
+        />
+      )}
+
+      {editingTask && (
+        <TaskEditModal
+          task={editingTask}
+          projects={projects}
+          tags={tags}
+          onClose={() => setEditingTask(null)}
+        />
+      )}
+    </div>
+  );
+}
