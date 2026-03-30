@@ -266,8 +266,6 @@ export function WorkoutView({ initialData }: WorkoutViewProps) {
 
 // ─── Inline form ──────────────────────────────────────────────────────────────
 
-type ExForm = { name: string; sets: string; reps: string; exercise_type: ExerciseType; reference_url: string };
-
 function ExerciseForm({
   form,
   setForm,
