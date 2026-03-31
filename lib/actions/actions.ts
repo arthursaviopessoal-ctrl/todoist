@@ -636,10 +636,9 @@ export async function getHabits(): Promise<HabitWithLogs[]> {
   const supabase = await createClient();
   const db = supabase as any;
 
-  // Fetch last 28 days of logs
-  const since = new Date();
-  since.setDate(since.getDate() - 27);
-  const sinceStr = since.toISOString().slice(0, 10);
+  // Fetch from start of current month (Brazil) so monthly count is accurate
+  const monthStart = brazilDateStr().slice(0, 7) + "-01";
+  const sinceStr = monthStart;
 
   const { data: habits } = await db
     .from("habits")

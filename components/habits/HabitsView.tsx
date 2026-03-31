@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Plus, Pencil, Trash2, X, Flame } from "lucide-react";
+import { Plus, Pencil, Trash2, X, Flame, Calendar } from "lucide-react";
 import type { HabitWithLogs } from "@/types/database";
 import { createHabit, updateHabit, deleteHabit, logHabit, unlogHabit } from "@/lib/actions/actions";
 import { useRouter } from "next/navigation";
@@ -14,61 +14,75 @@ function todayBrazil(): string {
   return new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 }
 
-function getLast7Days(): string[] {
+/** Returns Mon–Sun of the current week in Brazil timezone */
+function getCurrentWeekDays(): string[] {
+  const todayStr = todayBrazil();
+  const [y, m, d] = todayStr.split("-").map(Number);
+  const base = new Date(y, m - 1, d);
+  const dow = base.getDay(); // 0=Sun … 6=Sat
+  const mondayOffset = dow === 0 ? -6 : 1 - dow;
   return Array.from({ length: 7 }, (_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() - (6 - i));
-    return d.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+    const day = new Date(y, m - 1, d + mondayOffset + i);
+    return day.toLocaleDateString("en-CA");
   });
 }
 
 function getDayLabel(dateStr: string): string {
   const [y, m, d] = dateStr.split("-").map(Number);
-  const date = new Date(y, m - 1, d);
-  return date.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "");
+  return new Date(y, m - 1, d)
+    .toLocaleDateString("pt-BR", { weekday: "short" })
+    .replace(".", "");
 }
 
 function calcStreak(logs: { logged_date: string }[]): number {
   const logged = new Set(logs.map((l) => l.logged_date));
-  let streak = 0;
   const today = todayBrazil();
+  let streak = 0;
+  let [y, m, d] = today.split("-").map(Number);
+  let cur = new Date(y, m - 1, d);
 
-  // Start from today going backwards
-  let d = new Date();
-  let dateStr = today;
+  // If today not logged, start from yesterday
+  if (!logged.has(today)) cur.setDate(cur.getDate() - 1);
 
-  // If today not logged, start checking from yesterday
-  if (!logged.has(today)) {
-    d.setDate(d.getDate() - 1);
-    dateStr = d.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-  }
-
-  while (logged.has(dateStr)) {
+  while (true) {
+    const str = cur.toLocaleDateString("en-CA");
+    if (!logged.has(str)) break;
     streak++;
-    d.setDate(d.getDate() - 1);
-    dateStr = d.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+    cur.setDate(cur.getDate() - 1);
   }
-
   return streak;
 }
 
 function calcWeeklyAvg(logs: { logged_date: string }[]): number {
   if (!logs.length) return 0;
   const logged = new Set(logs.map((l) => l.logged_date));
-  // Last 4 complete weeks
+  const today = todayBrazil();
+  const [y, m, d] = today.split("-").map(Number);
   const counts: number[] = [];
-  for (let w = 0; w < 4; w++) {
-    let weekCount = 0;
-    for (let d = 0; d < 7; d++) {
-      const day = new Date();
-      day.setDate(day.getDate() - (w * 7 + d + 1));
-      const str = day.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-      if (logged.has(str)) weekCount++;
+  for (let w = 1; w <= 4; w++) {
+    let count = 0;
+    for (let i = 0; i < 7; i++) {
+      const day = new Date(y, m - 1, d - w * 7 + i);
+      if (logged.has(day.toLocaleDateString("en-CA"))) count++;
     }
-    counts.push(weekCount);
+    counts.push(count);
   }
-  return Math.round((counts.reduce((a, b) => a + b, 0) / counts.length) * 10) / 10;
+  const avg = counts.reduce((a, b) => a + b, 0) / counts.length;
+  return Math.round(avg * 10) / 10;
 }
+
+function calcMonthCount(logs: { logged_date: string }[]): number {
+  const prefix = todayBrazil().slice(0, 7); // "YYYY-MM"
+  return logs.filter((l) => l.logged_date.startsWith(prefix)).length;
+}
+
+function currentMonthLabel(): string {
+  const today = todayBrazil();
+  const [y, m] = today.split("-").map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString("pt-BR", { month: "long" });
+}
+
+// ─── Modal ────────────────────────────────────────────────────────────────────
 
 interface HabitModalProps {
   initial?: { id: string; title: string; target_days_per_week: number };
@@ -130,7 +144,8 @@ function HabitModal({ initial, onClose }: HabitModalProps) {
 
           <div className="flex flex-col gap-1.5">
             <label className="text-sm font-medium text-zinc-300">
-              Meta semanal: <span className="text-emerald-400">{target}x por semana</span>
+              Meta semanal:{" "}
+              <span className="text-emerald-400">{target}x por semana</span>
             </label>
             <div className="flex items-center gap-2">
               {[1, 2, 3, 4, 5, 6, 7].map((n) => (
@@ -178,14 +193,17 @@ function HabitModal({ initial, onClose }: HabitModalProps) {
   );
 }
 
+// ─── Row ──────────────────────────────────────────────────────────────────────
+
 interface HabitRowProps {
   habit: HabitWithLogs;
   days: string[];
+  monthLabel: string;
   onEdit: () => void;
   onDelete: () => void;
 }
 
-function HabitRow({ habit, days, onEdit, onDelete }: HabitRowProps) {
+function HabitRow({ habit, days, monthLabel, onEdit, onDelete }: HabitRowProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [optimistic, setOptimistic] = useState<Record<string, boolean>>({});
@@ -194,6 +212,7 @@ function HabitRow({ habit, days, onEdit, onDelete }: HabitRowProps) {
   const today = todayBrazil();
   const streak = calcStreak(habit.logs);
   const avg = calcWeeklyAvg(habit.logs);
+  const monthCount = calcMonthCount(habit.logs);
 
   function isLogged(date: string): boolean {
     if (date in optimistic) return optimistic[date];
@@ -225,7 +244,8 @@ function HabitRow({ habit, days, onEdit, onDelete }: HabitRowProps) {
 
   return (
     <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 transition-colors hover:border-zinc-700">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-start gap-4">
+        {/* Left: title + grid + progress */}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1">
             <span className="text-sm font-medium text-zinc-100 truncate">{habit.title}</span>
@@ -239,8 +259,11 @@ function HabitRow({ habit, days, onEdit, onDelete }: HabitRowProps) {
 
           <div className="flex items-center gap-3 text-xs text-zinc-500 mb-3">
             <span>
-              Meta: <span className={metTarget ? "text-emerald-400" : "text-zinc-400"}>{thisWeekLogged}</span>
-              /{habit.target_days_per_week}x esta semana
+              Semana:{" "}
+              <span className={metTarget ? "text-emerald-400" : "text-zinc-400"}>
+                {thisWeekLogged}
+              </span>
+              /{habit.target_days_per_week}x
             </span>
             <span>Média: {avg}x/sem</span>
           </div>
@@ -258,18 +281,18 @@ function HabitRow({ habit, days, onEdit, onDelete }: HabitRowProps) {
                   disabled={isFuture || pending}
                   title={date}
                   className={[
-                    "flex flex-col items-center gap-1 group",
+                    "flex flex-col items-center gap-1",
                     isFuture ? "cursor-not-allowed opacity-30" : "cursor-pointer",
                   ].join(" ")}
                 >
                   <span className="text-[10px] text-zinc-600 capitalize">{getDayLabel(date)}</span>
                   <span
                     className={[
-                      "h-7 w-7 rounded-lg flex items-center justify-center transition-all",
+                      "h-7 w-7 rounded-lg flex items-center justify-center text-xs transition-all",
                       done
                         ? "bg-emerald-500 text-white shadow-sm shadow-emerald-900/50"
                         : isToday
-                        ? "bg-zinc-800 ring-1 ring-emerald-500/50 text-zinc-400 hover:bg-zinc-700"
+                        ? "bg-zinc-800 ring-1 ring-emerald-500/50 text-zinc-500 hover:bg-zinc-700"
                         : "bg-zinc-800 text-zinc-600 hover:bg-zinc-700",
                     ].join(" ")}
                   >
@@ -292,36 +315,50 @@ function HabitRow({ habit, days, onEdit, onDelete }: HabitRowProps) {
           </div>
         </div>
 
-        <div className="flex items-center gap-1 flex-shrink-0">
-          <button
-            onClick={onEdit}
-            className="rounded-lg p-1.5 text-zinc-600 hover:bg-zinc-800 hover:text-zinc-400 transition-colors"
-            title="Editar"
-          >
-            <Pencil className="h-3.5 w-3.5" />
-          </button>
-          <button
-            onClick={onDelete}
-            className="rounded-lg p-1.5 text-zinc-600 hover:bg-zinc-800 hover:text-red-400 transition-colors"
-            title="Excluir"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
+        {/* Right: monthly stat + actions */}
+        <div className="flex flex-col items-end gap-3 flex-shrink-0">
+          <div className="flex items-center gap-1">
+            <button
+              onClick={onEdit}
+              className="rounded-lg p-1.5 text-zinc-600 hover:bg-zinc-800 hover:text-zinc-400 transition-colors"
+              title="Editar"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+            </button>
+            <button
+              onClick={onDelete}
+              className="rounded-lg p-1.5 text-zinc-600 hover:bg-zinc-800 hover:text-red-400 transition-colors"
+              title="Excluir"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          {/* Monthly counter */}
+          <div className="flex flex-col items-center rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 min-w-[64px]">
+            <span className="text-xl font-bold text-zinc-100 leading-none">{monthCount}</span>
+            <span className="text-[10px] text-zinc-500 mt-1 text-center leading-tight capitalize">
+              {monthLabel}
+            </span>
+            <Calendar className="h-3 w-3 text-zinc-600 mt-1" />
+          </div>
         </div>
       </div>
     </div>
   );
 }
 
-export function HabitsView({ habits: initialHabits }: HabitsViewProps) {
+// ─── Main view ────────────────────────────────────────────────────────────────
+
+export function HabitsView({ habits }: HabitsViewProps) {
   const router = useRouter();
-  const [habits] = useState(initialHabits);
   const [showCreate, setShowCreate] = useState(false);
   const [editingHabit, setEditingHabit] = useState<HabitWithLogs | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  const days = getLast7Days();
+  const days = getCurrentWeekDays();
+  const monthLabel = currentMonthLabel();
 
   function handleDelete(id: string) {
     setDeletingId(null);
@@ -354,7 +391,9 @@ export function HabitsView({ habits: initialHabits }: HabitsViewProps) {
           <div className="flex flex-col items-center justify-center h-64 text-center">
             <div className="text-4xl mb-3">🌱</div>
             <p className="text-zinc-400 font-medium">Nenhum hábito ainda</p>
-            <p className="text-zinc-600 text-sm mt-1">Crie seu primeiro hábito para começar a rastrear</p>
+            <p className="text-zinc-600 text-sm mt-1">
+              Crie seu primeiro hábito para começar a rastrear
+            </p>
             <button
               onClick={() => setShowCreate(true)}
               className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500 transition-colors"
@@ -370,6 +409,7 @@ export function HabitsView({ habits: initialHabits }: HabitsViewProps) {
                 key={habit.id}
                 habit={habit}
                 days={days}
+                monthLabel={monthLabel}
                 onEdit={() => setEditingHabit(habit)}
                 onDelete={() => setDeletingId(habit.id)}
               />
