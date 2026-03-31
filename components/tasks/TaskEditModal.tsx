@@ -38,6 +38,9 @@ export function TaskEditModal({ task, projects, tags, onClose }: TaskEditModalPr
   const [projectId, setProjectId] = useState(task.project_id ?? "");
   const [priority, setPriority] = useState(String(task.priority_level));
   const [selectedTags, setSelectedTags] = useState<string[]>(task.tags.map((t) => t.id));
+  const [energyLevel, setEnergyLevel] = useState<"high" | "medium" | "low" | null>(
+    task.energy_level ?? null
+  );
   const [error, setError] = useState("");
   const [isPending, startTransition] = useTransition();
   const [isDeleting, startDeleteTransition] = useTransition();
@@ -70,6 +73,7 @@ export function TaskEditModal({ task, projects, tags, onClose }: TaskEditModalPr
         project_id: projectId || undefined,
         priority_level: Number(priority),
         tag_ids: selectedTags,
+        energy_level: energyLevel,
       });
       if (result?.error) {
         setError(result.error);
@@ -181,6 +185,33 @@ export function TaskEditModal({ task, projects, tags, onClose }: TaskEditModalPr
                 </option>
               ))}
             </Select>
+          </div>
+
+          {/* Energy level */}
+          <div className="flex flex-col gap-1.5">
+            <label className="text-sm font-medium text-zinc-300">Energia necessária</label>
+            <div className="flex gap-2">
+              {([
+                { value: "high", emoji: "⚡", label: "Alta" },
+                { value: "medium", emoji: "🔋", label: "Média" },
+                { value: "low", emoji: "😴", label: "Baixa" },
+              ] as const).map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setEnergyLevel(energyLevel === opt.value ? null : opt.value)}
+                  className={[
+                    "flex flex-1 items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors active:scale-[0.98]",
+                    energyLevel === opt.value
+                      ? "border-emerald-600 bg-emerald-600/20 text-emerald-400"
+                      : "border-zinc-700 text-zinc-500 hover:border-zinc-600",
+                  ].join(" ")}
+                >
+                  <span>{opt.emoji}</span>
+                  {opt.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="flex flex-col gap-2">

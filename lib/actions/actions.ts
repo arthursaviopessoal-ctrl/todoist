@@ -4,7 +4,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import type { Project, Tag, TaskWithTags } from "@/types/database";
+import type { Project, Tag, TaskWithTags, Goal, GoalWithTasks } from "@/types/database";
 import { fetchCalendarEvents, hasGoogleConnection } from "@/lib/google-calendar";
 import type { GoogleCalendarEvent } from "@/lib/google-calendar-utils";
 
@@ -153,6 +153,7 @@ export async function createTask(formData: {
   priority_level?: number;
   tag_ids?: string[];
   is_recurring?: boolean;
+  energy_level?: "high" | "medium" | "low" | null;
 }) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -167,6 +168,7 @@ export async function createTask(formData: {
     priority_level: formData.priority_level ?? 1,
     has_time: formData.has_time ?? false,
     is_recurring: formData.is_recurring ?? false,
+    energy_level: formData.energy_level ?? null,
     user_id: user.id,
   };
 
@@ -219,6 +221,7 @@ export async function updateTask(
     project_id?: string;
     priority_level?: number;
     tag_ids?: string[];
+    energy_level?: "high" | "medium" | "low" | null;
   }
 ) {
   const supabase = await createClient();
@@ -233,6 +236,7 @@ export async function updateTask(
       has_time: formData.has_time ?? false,
       project_id: formData.project_id ?? null,
       priority_level: formData.priority_level ?? 1,
+      energy_level: formData.energy_level ?? null,
     })
     .eq("id", id);
 
@@ -504,4 +508,124 @@ export async function disconnectGoogle() {
   if (!user) return;
   await (supabase as any).from("google_tokens").delete().eq("user_id", user.id);
   revalidatePath("/agenda");
+}
+
+// ─── Goals ────────────────────────────────────────────────────────────────────
+
+export async function getGoals(): Promise<GoalWithTasks[]> {
+  const supabase = await createClient();
+  const db = supabase as any;
+  const { data: goals } = await db
+    .from("goals")
+    .select(`*, goal_tasks(task:tasks(*, project:projects(*), task_tags(tag:tags(*))))`)
+    .order("is_priority", { ascending: false })
+    .order("created_at", { ascending: false });
+
+  return (goals ?? []).map((g: any) => ({
+    ...g,
+    tasks: (g.goal_tasks ?? [])
+      .map((gt: any) => gt.task)
+      .filter(Boolean)
+      .map((t: any) => ({ ...t, tags: (t.task_tags ?? []).map((tt: any) => tt.tag) })),
+  })) as GoalWithTasks[];
+}
+
+export async function getGoalById(id: string): Promise<GoalWithTasks | null> {
+  const supabase = await createClient();
+  const db = supabase as any;
+  const { data: goal } = await db
+    .from("goals")
+    .select(`*, goal_tasks(task:tasks(*, project:projects(*), task_tags(tag:tags(*))))`)
+    .eq("id", id)
+    .single();
+
+  if (!goal) return null;
+  return {
+    ...goal,
+    tasks: (goal.goal_tasks ?? [])
+      .map((gt: any) => gt.task)
+      .filter(Boolean)
+      .map((t: any) => ({ ...t, tags: (t.task_tags ?? []).map((tt: any) => tt.tag) })),
+  } as GoalWithTasks;
+}
+
+export async function createGoal(formData: {
+  title: string;
+  description?: string;
+  deadline?: string;
+  is_priority?: boolean;
+}) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "Não autorizado" };
+
+  const db = supabase as any;
+  const { data, error } = await db
+    .from("goals")
+    .insert({
+      title: formData.title,
+      description: formData.description ?? null,
+      deadline: formData.deadline ?? null,
+      is_priority: formData.is_priority ?? false,
+      user_id: user.id,
+    })
+    .select()
+    .single();
+
+  if (error) return { error: error.message };
+  revalidatePath("/metas");
+  return { data };
+}
+
+export async function updateGoal(
+  id: string,
+  formData: {
+    title: string;
+    description?: string;
+    deadline?: string;
+    status?: "active" | "completed" | "abandoned";
+    is_priority?: boolean;
+  }
+) {
+  const supabase = await createClient();
+  const db = supabase as any;
+  const { error } = await db
+    .from("goals")
+    .update({
+      title: formData.title,
+      description: formData.description ?? null,
+      deadline: formData.deadline ?? null,
+      status: formData.status ?? "active",
+      is_priority: formData.is_priority ?? false,
+    })
+    .eq("id", id);
+
+  if (error) return { error: error.message };
+  revalidatePath("/metas");
+  revalidatePath(`/metas/${id}`);
+  return { success: true };
+}
+
+export async function deleteGoal(id: string) {
+  const supabase = await createClient();
+  const db = supabase as any;
+  await db.from("goals").delete().eq("id", id);
+  revalidatePath("/metas");
+  return { success: true };
+}
+
+export async function linkTaskToGoal(goalId: string, taskId: string) {
+  const supabase = await createClient();
+  const db = supabase as any;
+  await db.from("goal_tasks").upsert({ goal_id: goalId, task_id: taskId });
+  revalidatePath(`/metas/${goalId}`);
+  return { success: true };
+}
+
+export async function unlinkTaskFromGoal(goalId: string, taskId: string) {
+  const supabase = await createClient();
+  const db = supabase as any;
+  await db.from("goal_tasks").delete().eq("goal_id", goalId).eq("task_id", taskId);
+  revalidatePath(`/metas/${goalId}`);
+  return { success: true };
 }

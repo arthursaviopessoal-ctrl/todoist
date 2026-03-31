@@ -59,6 +59,16 @@ export function TaskCard({ task, index, onComplete, onEdit }: TaskCardProps) {
               )}
 
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                {task.energy_level && (
+                  <span className="text-sm leading-none" title={
+                    task.energy_level === "high" ? "Alta energia"
+                    : task.energy_level === "medium" ? "Energia média"
+                    : "Baixa energia"
+                  }>
+                    {task.energy_level === "high" ? "⚡" : task.energy_level === "medium" ? "🔋" : "😴"}
+                  </span>
+                )}
+
                 {task.has_time && task.execution_date && (
                   <span className="inline-flex items-center gap-1 text-xs text-zinc-500">
                     <Clock className="h-3 w-3" />

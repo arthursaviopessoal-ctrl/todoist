@@ -15,6 +15,7 @@ import {
   Dumbbell,
   Salad,
   Inbox,
+  Target,
 } from "lucide-react";
 import { useState, useTransition, useEffect } from "react";
 import { DragDropContext, Droppable, Draggable, type DropResult } from "@hello-pangea/dnd";
@@ -29,6 +30,7 @@ interface SidebarProps {
 const navItems = [
   { href: "/dashboard", icon: LayoutDashboard, label: "Hoje" },
   { href: "/inbox", icon: Inbox, label: "Caixa de entrada" },
+  { href: "/metas", icon: Target, label: "Metas" },
   { href: "/week", icon: CalendarDays, label: "Esta semana" },
   { href: "/agenda", icon: CalendarDays, label: "Agenda" },
   { href: "/analytics", icon: BarChart2, label: "Análises" },
@@ -111,7 +113,7 @@ export function Sidebar({ projects, tags }: SidebarProps) {
         {/* Main Nav */}
         <nav className="flex flex-col gap-0.5">
           {navItems.map(({ href, icon: Icon, label }) => {
-            const active = pathname === href;
+            const active = pathname === href || pathname.startsWith(href + "/") && href !== "/dashboard";
             return (
               <Link
                 key={href}
