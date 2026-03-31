@@ -26,6 +26,7 @@ import { signOut, createProject } from "@/lib/actions/actions";
 interface SidebarProps {
   projects: Project[];
   tags: TagType[];
+  onMobileClose?: () => void;
 }
 
 const navItems = [
@@ -59,7 +60,7 @@ function sortByStoredOrder(projects: Project[]): Project[] {
   }
 }
 
-export function Sidebar({ projects, tags }: SidebarProps) {
+export function Sidebar({ projects, tags, onMobileClose }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [projectsOpen, setProjectsOpen] = useState(true);
@@ -106,10 +107,19 @@ export function Sidebar({ projects, tags }: SidebarProps) {
     <>
       <aside className="flex h-full w-64 flex-col border-r border-zinc-800 bg-zinc-900/50 px-3 py-4">
         {/* Logo */}
-        <div className="mb-6 px-2">
+        <div className="mb-6 px-2 flex items-center justify-between">
           <h1 className="text-lg font-bold text-zinc-100 tracking-tight">
             <span className="text-emerald-400">●</span> Routine
           </h1>
+          {onMobileClose && (
+            <button
+              onClick={onMobileClose}
+              className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-300 transition-colors"
+              aria-label="Fechar menu"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
         </div>
 
         {/* Main Nav */}

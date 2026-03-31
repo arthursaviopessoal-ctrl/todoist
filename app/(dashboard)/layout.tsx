@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getProjects, getTags } from "@/lib/actions/actions";
-import { Sidebar } from "@/components/layout/Sidebar";
 import { ClientShell } from "@/components/layout/ClientShell";
 
 export default async function DashboardLayout({
@@ -20,9 +19,8 @@ export default async function DashboardLayout({
 
   return (
     <div className="flex h-screen overflow-hidden bg-black">
-      <Sidebar projects={projects} tags={tags} />
       <ClientShell projects={projects} tags={tags}>
-        <main className="flex-1 overflow-y-auto">{children}</main>
+        {children}
       </ClientShell>
     </div>
   );
