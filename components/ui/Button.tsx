@@ -13,8 +13,8 @@ const variantClasses: Record<Variant, string> = {
   primary:
     "bg-emerald-600 text-white hover:bg-emerald-500 border border-emerald-500",
   secondary:
-    "bg-slate-800 text-slate-100 hover:bg-slate-700 border border-slate-700",
-  ghost: "bg-transparent text-slate-300 hover:bg-slate-800 border border-transparent",
+    "bg-zinc-800 text-zinc-100 hover:bg-zinc-700 border border-zinc-700",
+  ghost: "bg-transparent text-zinc-300 hover:bg-zinc-800 border border-transparent",
   danger: "bg-red-600/20 text-red-400 hover:bg-red-600/30 border border-red-600/30",
 };
 

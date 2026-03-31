@@ -19,7 +19,7 @@ export default async function DashboardLayout({
   const [projects, tags] = await Promise.all([getProjects(), getTags()]);
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#020617]">
+    <div className="flex h-screen overflow-hidden bg-black">
       <Sidebar projects={projects} tags={tags} />
       <ClientShell projects={projects} tags={tags}>
         <main className="flex-1 overflow-y-auto">{children}</main>

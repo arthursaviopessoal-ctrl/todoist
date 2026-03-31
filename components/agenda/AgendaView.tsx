@@ -183,23 +183,23 @@ export function AgendaView({ isConnected, initialEvents, initialTasks, initialWe
   return (
     <div className="flex h-full flex-col overflow-hidden">
       {/* Toolbar */}
-      <div className="flex items-center justify-between border-b border-slate-800 px-6 py-3 flex-shrink-0">
+      <div className="flex items-center justify-between border-b border-zinc-800 px-6 py-3 flex-shrink-0">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1">
-            <button onClick={() => navigateWeek(-1)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 transition-colors active:scale-[0.98]">
+            <button onClick={() => navigateWeek(-1)} className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 transition-colors active:scale-[0.98]">
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <button onClick={() => navigateWeek(1)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 transition-colors active:scale-[0.98]">
+            <button onClick={() => navigateWeek(1)} className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 transition-colors active:scale-[0.98]">
               <ChevronRight className="h-4 w-4" />
             </button>
           </div>
-          <span className="text-sm font-medium text-slate-200">{weekLabel}</span>
+          <span className="text-sm font-medium text-zinc-200">{weekLabel}</span>
           {!isCurrentWeek && (
-            <button onClick={goToToday} className="rounded-lg border border-slate-700 px-2.5 py-1 text-xs text-slate-400 hover:bg-slate-800 transition-colors active:scale-[0.98]">
+            <button onClick={goToToday} className="rounded-lg border border-zinc-700 px-2.5 py-1 text-xs text-zinc-400 hover:bg-zinc-800 transition-colors active:scale-[0.98]">
               Hoje
             </button>
           )}
-          {isLoading && <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-500 border-t-transparent" />}
+          {isLoading && <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-zinc-500 border-t-transparent" />}
         </div>
 
         <div className="flex items-center gap-3">
@@ -209,7 +209,7 @@ export function AgendaView({ isConnected, initialEvents, initialTasks, initialWe
             className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors active:scale-[0.98] ${
               showTodoist
                 ? "border-emerald-600/50 bg-emerald-600/10 text-emerald-400"
-                : "border-slate-700 text-slate-500 hover:text-slate-300"
+                : "border-zinc-700 text-zinc-500 hover:text-zinc-300"
             }`}
           >
             {showTodoist ? <ToggleRight className="h-3.5 w-3.5" /> : <ToggleLeft className="h-3.5 w-3.5" />}
@@ -221,7 +221,7 @@ export function AgendaView({ isConnected, initialEvents, initialTasks, initialWe
             <form action={disconnectGoogle}>
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-500 hover:text-red-400 hover:border-red-800/40 transition-colors active:scale-[0.98]"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 px-3 py-1.5 text-xs text-zinc-500 hover:text-red-400 hover:border-red-800/40 transition-colors active:scale-[0.98]"
               >
                 <Unlink className="h-3.5 w-3.5" />
                 Desconectar Google
@@ -230,7 +230,7 @@ export function AgendaView({ isConnected, initialEvents, initialTasks, initialWe
           ) : (
             <a
               href="/api/auth/google"
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-600 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 transition-colors active:scale-[0.98]"
+              className="inline-flex items-center gap-2 rounded-lg border border-zinc-600 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-700 transition-colors active:scale-[0.98]"
             >
               <CalendarDays className="h-3.5 w-3.5 text-blue-400" />
               Conectar Google Calendar
@@ -240,17 +240,17 @@ export function AgendaView({ isConnected, initialEvents, initialTasks, initialWe
       </div>
 
       {/* Day headers */}
-      <div className="flex border-b border-slate-800 flex-shrink-0" style={{ paddingLeft: 52 }}>
+      <div className="flex border-b border-zinc-800 flex-shrink-0" style={{ paddingLeft: 52 }}>
         {days.map((day, i) => {
           const isToday = isSameDay(day, today);
           const allDay = allDayEventsForDay(day);
           return (
-            <div key={i} className="flex-1 min-w-0 border-l border-slate-800 px-1 py-2">
+            <div key={i} className="flex-1 min-w-0 border-l border-zinc-800 px-1 py-2">
               <div className="flex items-center gap-1.5 px-1">
-                <span className={`text-xs font-semibold uppercase tracking-wide ${isToday ? "text-emerald-400" : "text-slate-500"}`}>
+                <span className={`text-xs font-semibold uppercase tracking-wide ${isToday ? "text-emerald-400" : "text-zinc-500"}`}>
                   {day.toLocaleDateString("pt-BR", { weekday: "short" })}
                 </span>
-                <span className={`text-sm font-bold ${isToday ? "flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-white" : "text-slate-300"}`}>
+                <span className={`text-sm font-bold ${isToday ? "flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-white" : "text-zinc-300"}`}>
                   {day.getDate()}
                 </span>
               </div>
@@ -279,7 +279,7 @@ export function AgendaView({ isConnected, initialEvents, initialTasks, initialWe
             {HOURS.map((h) => (
               <div
                 key={h}
-                className="flex items-start justify-end pr-2 text-[10px] text-slate-600 select-none"
+                className="flex items-start justify-end pr-2 text-[10px] text-zinc-600 select-none"
                 style={{ height: HOUR_HEIGHT }}
               >
                 {h !== 0 ? formatHour(h) : ""}
@@ -297,14 +297,14 @@ export function AgendaView({ isConnected, initialEvents, initialTasks, initialWe
               return (
                 <div
                   key={dayIdx}
-                  className="flex-1 min-w-0 border-l border-slate-800 relative"
+                  className="flex-1 min-w-0 border-l border-zinc-800 relative"
                   style={{ height: HOUR_HEIGHT * 24 }}
                 >
                   {/* Hour grid lines */}
                   {HOURS.map((h) => (
                     <div
                       key={h}
-                      className="absolute w-full border-t border-slate-800/60"
+                      className="absolute w-full border-t border-zinc-800/60"
                       style={{ top: h * HOUR_HEIGHT }}
                     />
                   ))}
@@ -414,7 +414,7 @@ export function AgendaView({ isConnected, initialEvents, initialTasks, initialWe
           onClick={() => setSelectedEvent(null)}
         >
           <div
-            className="w-full max-w-sm rounded-2xl border border-slate-800 bg-slate-900 p-5 shadow-2xl"
+            className="w-full max-w-sm rounded-2xl border border-zinc-800 bg-zinc-900 p-5 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start gap-3 mb-3">
@@ -423,11 +423,11 @@ export function AgendaView({ isConnected, initialEvents, initialTasks, initialWe
                 style={{ backgroundColor: getEventColor(selectedEvent) }}
               />
               <div className="flex-1">
-                <h3 className="font-semibold text-slate-100">
+                <h3 className="font-semibold text-zinc-100">
                   {selectedEvent.summary ?? "(sem título)"}
                 </h3>
                 {selectedEvent.start.dateTime && (
-                  <p className="text-sm text-slate-400 mt-1">
+                  <p className="text-sm text-zinc-400 mt-1">
                     {new Date(selectedEvent.start.dateTime).toLocaleString("pt-BR", {
                       weekday: "short", day: "numeric", month: "short",
                       hour: "2-digit", minute: "2-digit",
@@ -438,18 +438,18 @@ export function AgendaView({ isConnected, initialEvents, initialTasks, initialWe
                   </p>
                 )}
                 {selectedEvent.start.date && (
-                  <p className="text-sm text-slate-400 mt-1">
+                  <p className="text-sm text-zinc-400 mt-1">
                     Dia inteiro · {new Date(selectedEvent.start.date + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}
                   </p>
                 )}
                 {selectedEvent.location && (
-                  <p className="text-xs text-slate-500 mt-1">📍 {selectedEvent.location}</p>
+                  <p className="text-xs text-zinc-500 mt-1">📍 {selectedEvent.location}</p>
                 )}
                 {selectedEvent.description && (
-                  <p className="text-xs text-slate-500 mt-2 line-clamp-3">{selectedEvent.description}</p>
+                  <p className="text-xs text-zinc-500 mt-2 line-clamp-3">{selectedEvent.description}</p>
                 )}
               </div>
-              <button onClick={() => setSelectedEvent(null)} className="text-slate-600 hover:text-slate-400 transition-colors">✕</button>
+              <button onClick={() => setSelectedEvent(null)} className="text-zinc-600 hover:text-zinc-400 transition-colors">✕</button>
             </div>
             {selectedEvent.htmlLink && (
               <a

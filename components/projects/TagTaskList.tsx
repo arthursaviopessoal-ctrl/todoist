@@ -50,15 +50,15 @@ export function TagTaskList({ tasks, tag, projects, tags }: TagTaskListProps) {
   return (
     <div className="flex flex-col h-full">
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-slate-800 px-6 py-4">
+      <div className="flex items-center justify-between border-b border-zinc-800 px-6 py-4">
         <div className="flex items-center gap-3">
           <span
             className="h-3 w-3 rounded-full"
             style={{ backgroundColor: tag.color }}
           />
           <div>
-            <h2 className="text-lg font-semibold text-slate-100">{tag.name}</h2>
-            <p className="text-sm text-slate-500">
+            <h2 className="text-lg font-semibold text-zinc-100">{tag.name}</h2>
+            <p className="text-sm text-zinc-500">
               {pending.length} a fazer · {completed.length} concluídas
             </p>
           </div>
@@ -76,7 +76,7 @@ export function TagTaskList({ tasks, tag, projects, tags }: TagTaskListProps) {
       <div className="flex-1 overflow-y-auto px-6 py-4 flex flex-col gap-6">
         {pending.length > 0 && (
           <section>
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-zinc-500">
               A fazer ({pending.length})
             </h3>
             <div className="flex flex-col gap-1.5">
@@ -89,7 +89,7 @@ export function TagTaskList({ tasks, tag, projects, tags }: TagTaskListProps) {
 
         {completed.length > 0 && (
           <section>
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-zinc-500">
               Concluídas ({completed.length})
             </h3>
             <div className="flex flex-col gap-1.5 opacity-50">
@@ -102,7 +102,7 @@ export function TagTaskList({ tasks, tag, projects, tags }: TagTaskListProps) {
 
         {optimisticTasks.length === 0 && (
           <div className="flex flex-col items-center justify-center h-48 text-center">
-            <p className="text-slate-500">Nenhuma tarefa com esta tag.</p>
+            <p className="text-zinc-500">Nenhuma tarefa com esta tag.</p>
           </div>
         )}
       </div>
@@ -147,8 +147,8 @@ function TaskRow({
       className={[
         "relative flex items-start gap-3 rounded-xl border px-4 py-3 transition-colors cursor-pointer",
         task.is_completed
-          ? "border-slate-800/50 bg-slate-900/20"
-          : "border-slate-800 bg-slate-900 hover:border-slate-700",
+          ? "border-zinc-800/50 bg-zinc-900/20"
+          : "border-zinc-800 bg-zinc-900 hover:border-zinc-700",
       ].join(" ")}
     >
       <div
@@ -167,17 +167,17 @@ function TaskRow({
       <div className="flex-1 min-w-0">
         <p
           className={`text-sm font-medium leading-snug ${
-            task.is_completed ? "text-slate-600 line-through" : "text-slate-100"
+            task.is_completed ? "text-zinc-600 line-through" : "text-zinc-100"
           }`}
         >
           {task.title}
         </p>
         {task.description && (
-          <p className="mt-0.5 text-xs text-slate-500 line-clamp-1">{task.description}</p>
+          <p className="mt-0.5 text-xs text-zinc-500 line-clamp-1">{task.description}</p>
         )}
         <div className="mt-1.5 flex flex-wrap items-center gap-2">
           {task.project && (
-            <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+            <span className="inline-flex items-center gap-1 text-xs text-zinc-500">
               <span
                 className="h-1.5 w-1.5 rounded-full"
                 style={{ backgroundColor: task.project.color }}
@@ -186,7 +186,7 @@ function TaskRow({
             </span>
           )}
           {task.execution_date && (
-            <span className={`inline-flex items-center gap-1 text-xs ${isOverdue ? "text-red-400" : "text-slate-500"}`}>
+            <span className={`inline-flex items-center gap-1 text-xs ${isOverdue ? "text-red-400" : "text-zinc-500"}`}>
               <Clock className="h-3 w-3" />
               {new Date(task.execution_date).toLocaleDateString("pt-BR", {
                 day: "numeric",

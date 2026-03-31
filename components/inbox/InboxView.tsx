@@ -59,9 +59,9 @@ export function InboxView({ tasks, projects, tags }: InboxViewProps) {
   return (
     <div className="flex h-full flex-col">
       {/* Header */}
-      <div className="border-b border-slate-800 px-6 py-4">
-        <h2 className="text-lg font-semibold text-slate-100">Caixa de entrada</h2>
-        <p className="text-sm text-slate-500">
+      <div className="border-b border-zinc-800 px-6 py-4">
+        <h2 className="text-lg font-semibold text-zinc-100">Caixa de entrada</h2>
+        <p className="text-sm text-zinc-500">
           {optimisticTasks.length} ideia{optimisticTasks.length !== 1 ? "s" : ""} aguardando
         </p>
       </div>
@@ -70,17 +70,17 @@ export function InboxView({ tasks, projects, tags }: InboxViewProps) {
         {/* Quick capture form */}
         <form
           onSubmit={handleSubmit}
-          className="rounded-xl border border-slate-700 bg-slate-900 overflow-hidden transition-all"
+          className="rounded-xl border border-zinc-700 bg-zinc-900 overflow-hidden transition-all"
         >
           <div className="flex items-center gap-3 px-4 py-3">
-            <Plus className="h-4 w-4 text-slate-500 flex-shrink-0" />
+            <Plus className="h-4 w-4 text-zinc-500 flex-shrink-0" />
             <input
               type="text"
               placeholder="Capturar ideia rapidamente..."
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               onFocus={() => setIsExpanded(true)}
-              className="flex-1 bg-transparent text-sm text-slate-100 placeholder-slate-500 outline-none"
+              className="flex-1 bg-transparent text-sm text-zinc-100 placeholder-zinc-500 outline-none"
             />
             {title.trim() && (
               <button
@@ -94,19 +94,19 @@ export function InboxView({ tasks, projects, tags }: InboxViewProps) {
           </div>
 
           {isExpanded && (
-            <div className="border-t border-slate-800 px-4 pb-3">
+            <div className="border-t border-zinc-800 px-4 pb-3">
               <textarea
                 rows={2}
                 placeholder="Descrição (opcional)..."
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                className="mt-2 w-full bg-transparent text-sm text-slate-400 placeholder-slate-600 outline-none resize-none"
+                className="mt-2 w-full bg-transparent text-sm text-zinc-400 placeholder-zinc-600 outline-none resize-none"
               />
               <div className="flex justify-end gap-2 mt-1">
                 <button
                   type="button"
                   onClick={() => { setIsExpanded(false); setDescription(""); }}
-                  className="rounded-lg px-3 py-1.5 text-xs text-slate-500 hover:text-slate-300 transition-colors"
+                  className="rounded-lg px-3 py-1.5 text-xs text-zinc-500 hover:text-zinc-300 transition-colors"
                 >
                   Cancelar
                 </button>
@@ -129,8 +129,8 @@ export function InboxView({ tasks, projects, tags }: InboxViewProps) {
         {optimisticTasks.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-48 text-center">
             <p className="text-2xl mb-2">📥</p>
-            <p className="text-slate-400 font-medium">Caixa vazia</p>
-            <p className="text-sm text-slate-600 mt-1">Capture suas ideias acima.</p>
+            <p className="text-zinc-400 font-medium">Caixa vazia</p>
+            <p className="text-sm text-zinc-600 mt-1">Capture suas ideias acima.</p>
           </div>
         ) : (
           <div className="flex flex-col gap-1.5">
@@ -172,7 +172,7 @@ function InboxCard({
   return (
     <div
       onClick={() => onEdit(task)}
-      className="relative flex items-start gap-3 rounded-xl border border-slate-800 bg-slate-900 px-4 py-3 hover:border-slate-700 transition-colors cursor-pointer"
+      className="relative flex items-start gap-3 rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 hover:border-zinc-700 transition-colors cursor-pointer"
     >
       <div
         className="absolute left-0 top-3 bottom-3 w-0.5 rounded-full"
@@ -181,19 +181,19 @@ function InboxCard({
 
       <button
         onClick={(e) => { e.stopPropagation(); onComplete(task); }}
-        className="mt-0.5 flex-shrink-0 text-slate-600 hover:text-emerald-400 transition-colors active:scale-[0.98]"
+        className="mt-0.5 flex-shrink-0 text-zinc-600 hover:text-emerald-400 transition-colors active:scale-[0.98]"
       >
         <CheckCircle2 className="h-[18px] w-[18px]" />
       </button>
 
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium text-slate-100 leading-snug">{task.title}</p>
+        <p className="text-sm font-medium text-zinc-100 leading-snug">{task.title}</p>
         {task.description && (
-          <p className="mt-0.5 text-xs text-slate-500 line-clamp-2">{task.description}</p>
+          <p className="mt-0.5 text-xs text-zinc-500 line-clamp-2">{task.description}</p>
         )}
         <div className="mt-1.5 flex flex-wrap items-center gap-2">
           {task.project && (
-            <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+            <span className="inline-flex items-center gap-1 text-xs text-zinc-500">
               <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: task.project.color }} />
               {task.project.name}
             </span>

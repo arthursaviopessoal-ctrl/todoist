@@ -30,9 +30,9 @@ export function TaskCard({ task, index, onComplete, onEdit }: TaskCardProps) {
           {...provided.draggableProps}
           {...provided.dragHandleProps}
           className={[
-            "group relative rounded-xl border border-slate-800 bg-slate-900 p-3.5 shadow-sm",
+            "group relative rounded-xl border border-zinc-800 bg-zinc-900 p-3.5 shadow-sm",
             "transition-all duration-150 cursor-grab active:cursor-grabbing",
-            snapshot.isDragging ? "shadow-xl shadow-black/50 ring-1 ring-emerald-500/30 scale-[1.02]" : "hover:border-slate-700",
+            snapshot.isDragging ? "shadow-xl shadow-black/50 ring-1 ring-emerald-500/30 scale-[1.02]" : "hover:border-zinc-700",
           ].join(" ")}
         >
           {/* Priority indicator */}
@@ -45,22 +45,22 @@ export function TaskCard({ task, index, onComplete, onEdit }: TaskCardProps) {
             {/* Complete button */}
             <button
               onClick={(e) => { e.stopPropagation(); onComplete(task.id); }}
-              className="mt-0.5 flex-shrink-0 text-slate-600 hover:text-emerald-400 transition-colors active:scale-[0.98]"
+              className="mt-0.5 flex-shrink-0 text-zinc-600 hover:text-emerald-400 transition-colors active:scale-[0.98]"
               aria-label="Marcar como concluída"
             >
               <CheckCircle2 className="h-[18px] w-[18px]" />
             </button>
 
             <div className="flex-1 min-w-0 cursor-pointer" onClick={() => onEdit(task)}>
-              <p className="text-sm font-medium text-slate-100 leading-snug">{task.title}</p>
+              <p className="text-sm font-medium text-zinc-100 leading-snug">{task.title}</p>
 
               {task.description && (
-                <p className="mt-1 text-xs text-slate-500 line-clamp-2">{task.description}</p>
+                <p className="mt-1 text-xs text-zinc-500 line-clamp-2">{task.description}</p>
               )}
 
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
                 {task.has_time && task.execution_date && (
-                  <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+                  <span className="inline-flex items-center gap-1 text-xs text-zinc-500">
                     <Clock className="h-3 w-3" />
                     {task.execution_date.includes("T")
                       ? task.execution_date.split("T")[1].slice(0, 5)
@@ -69,7 +69,7 @@ export function TaskCard({ task, index, onComplete, onEdit }: TaskCardProps) {
                 )}
 
                 {task.project && (
-                  <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+                  <span className="inline-flex items-center gap-1 text-xs text-zinc-500">
                     <span
                       className="h-1.5 w-1.5 rounded-full"
                       style={{ backgroundColor: task.project.color }}

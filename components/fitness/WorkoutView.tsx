@@ -94,7 +94,7 @@ export function WorkoutView({ initialData }: WorkoutViewProps) {
   return (
     <div className="flex h-full flex-col">
       {/* Day tabs */}
-      <div className="flex gap-0.5 border-b border-slate-800 px-6 pt-3">
+      <div className="flex gap-0.5 border-b border-zinc-800 px-6 pt-3">
         {DAYS.map((day, i) => {
           const active = i === selectedTab;
           const hasDow = TAB_TO_DOW[i];
@@ -106,8 +106,8 @@ export function WorkoutView({ initialData }: WorkoutViewProps) {
               className={[
                 "relative px-4 py-2.5 text-sm font-medium rounded-t-lg transition-colors active:scale-[0.98]",
                 active
-                  ? "text-emerald-400 bg-slate-800 border-b-2 border-emerald-500"
-                  : "text-slate-500 hover:text-slate-300 hover:bg-slate-800/50",
+                  ? "text-emerald-400 bg-zinc-800 border-b-2 border-emerald-500"
+                  : "text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800/50",
               ].join(" ")}
             >
               {day}
@@ -123,17 +123,17 @@ export function WorkoutView({ initialData }: WorkoutViewProps) {
       <div className="flex-1 overflow-y-auto px-6 py-5">
         {!hasAny && !addingToType ? (
           <div className="flex flex-col items-center justify-center py-24 text-center">
-            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-slate-800 bg-slate-900">
-              <Dumbbell className="h-7 w-7 text-slate-600" />
+            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-zinc-800 bg-zinc-900">
+              <Dumbbell className="h-7 w-7 text-zinc-600" />
             </div>
-            <p className="text-slate-400 font-medium mb-1">Nenhum exercício para {DAYS[selectedTab]}</p>
-            <p className="text-slate-600 text-sm mb-6">Monte seu treino por tipo de exercício</p>
+            <p className="text-zinc-400 font-medium mb-1">Nenhum exercício para {DAYS[selectedTab]}</p>
+            <p className="text-zinc-600 text-sm mb-6">Monte seu treino por tipo de exercício</p>
             <div className="flex gap-2">
               {TYPES.map((t) => (
                 <button
                   key={t.key}
                   onClick={() => openAdd(t.key)}
-                  className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-medium transition-colors active:scale-[0.98] ${t.borderClass} ${t.textColor} hover:bg-slate-800`}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-medium transition-colors active:scale-[0.98] ${t.borderClass} ${t.textColor} hover:bg-zinc-800`}
                 >
                   <Plus className="h-3.5 w-3.5" /> {t.label}
                 </button>
@@ -156,12 +156,12 @@ export function WorkoutView({ initialData }: WorkoutViewProps) {
                         {typeInfo.label}
                       </span>
                       {typeExercises.length > 0 && (
-                        <span className="text-xs text-slate-600">{typeExercises.length}</span>
+                        <span className="text-xs text-zinc-600">{typeExercises.length}</span>
                       )}
                     </div>
                     <button
                       onClick={() => isAddingHere ? closeForm() : openAdd(typeInfo.key)}
-                      className="rounded-lg p-1 text-slate-700 hover:text-slate-400 transition-colors active:scale-[0.98]"
+                      className="rounded-lg p-1 text-zinc-700 hover:text-zinc-400 transition-colors active:scale-[0.98]"
                     >
                       {isAddingHere ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
                     </button>
@@ -170,14 +170,14 @@ export function WorkoutView({ initialData }: WorkoutViewProps) {
                   {/* Exercise list */}
                   <div className="flex flex-col gap-0.5">
                     {typeExercises.length === 0 && !isAddingHere && (
-                      <p className="text-xs text-slate-700 py-1 pl-4">Nenhum exercício</p>
+                      <p className="text-xs text-zinc-700 py-1 pl-4">Nenhum exercício</p>
                     )}
 
                     {typeExercises.map((ex, idx) => {
                       const isEditing = editingEx?.id === ex.id;
                       if (isEditing) {
                         return (
-                          <div key={ex.id} className={`rounded-xl border ${typeInfo.borderClass} bg-slate-900 p-4`}>
+                          <div key={ex.id} className={`rounded-xl border ${typeInfo.borderClass} bg-zinc-900 p-4`}>
                             <ExerciseForm
                               form={form}
                               setForm={setForm}
@@ -192,7 +192,7 @@ export function WorkoutView({ initialData }: WorkoutViewProps) {
                       return (
                         <div
                           key={ex.id}
-                          className="group flex items-center gap-3 rounded-lg border border-slate-800/60 bg-slate-900/60 px-3 py-2.5 hover:border-slate-700 transition-colors"
+                          className="group flex items-center gap-3 rounded-lg border border-zinc-800/60 bg-zinc-900/60 px-3 py-2.5 hover:border-zinc-700 transition-colors"
                         >
                           {/* Index */}
                           <span className={`flex-shrink-0 text-xs font-bold w-5 text-center ${typeInfo.textColor} opacity-60`}>
@@ -200,7 +200,7 @@ export function WorkoutView({ initialData }: WorkoutViewProps) {
                           </span>
 
                           {/* Name */}
-                          <span className="flex-1 min-w-0 text-sm text-slate-200 truncate">{ex.name}</span>
+                          <span className="flex-1 min-w-0 text-sm text-zinc-200 truncate">{ex.name}</span>
 
                           {/* Sets × Reps */}
                           <span className={`flex-shrink-0 text-xs font-medium rounded-md px-2 py-0.5 ${typeInfo.badgeBg} ${typeInfo.textColor}`}>
@@ -214,7 +214,7 @@ export function WorkoutView({ initialData }: WorkoutViewProps) {
                               target="_blank"
                               rel="noopener noreferrer"
                               onClick={(e) => e.stopPropagation()}
-                              className="flex-shrink-0 text-slate-600 hover:text-blue-400 transition-colors"
+                              className="flex-shrink-0 text-zinc-600 hover:text-blue-400 transition-colors"
                               title="Ver exemplo"
                             >
                               <ExternalLink className="h-3.5 w-3.5" />
@@ -225,13 +225,13 @@ export function WorkoutView({ initialData }: WorkoutViewProps) {
                           <div className="flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
                             <button
                               onClick={() => openEdit(ex)}
-                              className="rounded p-1 text-slate-600 hover:bg-slate-800 hover:text-slate-300 transition-colors active:scale-[0.98]"
+                              className="rounded p-1 text-zinc-600 hover:bg-zinc-800 hover:text-zinc-300 transition-colors active:scale-[0.98]"
                             >
                               <Pencil className="h-3.5 w-3.5" />
                             </button>
                             <button
                               onClick={() => handleDelete(ex.id)}
-                              className="rounded p-1 text-slate-600 hover:bg-red-950/40 hover:text-red-400 transition-colors active:scale-[0.98]"
+                              className="rounded p-1 text-zinc-600 hover:bg-red-950/40 hover:text-red-400 transition-colors active:scale-[0.98]"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -242,7 +242,7 @@ export function WorkoutView({ initialData }: WorkoutViewProps) {
 
                     {/* Add form for this section */}
                     {isAddingHere && (
-                      <div className={`rounded-xl border ${typeInfo.borderClass} bg-slate-900 p-4 mt-1`}>
+                      <div className={`rounded-xl border ${typeInfo.borderClass} bg-zinc-900 p-4 mt-1`}>
                         <ExerciseForm
                           form={form}
                           setForm={setForm}
@@ -289,25 +289,25 @@ function ExerciseForm({
         placeholder="Nome do exercício *"
         value={form.name}
         onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-        className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder-slate-600 outline-none focus:border-emerald-500 transition-colors"
+        className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600 outline-none focus:border-emerald-500 transition-colors"
       />
       <div className="flex gap-3">
         <div className="flex flex-col gap-1 w-20">
-          <label className="text-xs text-slate-500">Séries</label>
+          <label className="text-xs text-zinc-500">Séries</label>
           <input
             type="number" min="1" required
             value={form.sets}
             onChange={(e) => setForm((f) => ({ ...f, sets: e.target.value }))}
-            className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 outline-none focus:border-emerald-500 transition-colors"
+            className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-emerald-500 transition-colors"
           />
         </div>
         <div className="flex flex-col gap-1 flex-1">
-          <label className="text-xs text-slate-500">Repetições</label>
+          <label className="text-xs text-zinc-500">Repetições</label>
           <input
             required placeholder="Ex: 10-12"
             value={form.reps}
             onChange={(e) => setForm((f) => ({ ...f, reps: e.target.value }))}
-            className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder-slate-600 outline-none focus:border-emerald-500 transition-colors"
+            className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600 outline-none focus:border-emerald-500 transition-colors"
           />
         </div>
       </div>
@@ -315,10 +315,10 @@ function ExerciseForm({
         type="url" placeholder="Link de referência (opcional)"
         value={form.reference_url}
         onChange={(e) => setForm((f) => ({ ...f, reference_url: e.target.value }))}
-        className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder-slate-600 outline-none focus:border-emerald-500 transition-colors"
+        className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600 outline-none focus:border-emerald-500 transition-colors"
       />
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={onCancel} className="rounded-lg px-3 py-1.5 text-sm text-slate-400 hover:bg-slate-800 transition-colors active:scale-[0.98]">
+        <button type="button" onClick={onCancel} className="rounded-lg px-3 py-1.5 text-sm text-zinc-400 hover:bg-zinc-800 transition-colors active:scale-[0.98]">
           Cancelar
         </button>
         <button

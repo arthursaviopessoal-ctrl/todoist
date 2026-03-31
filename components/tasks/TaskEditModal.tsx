@@ -92,11 +92,11 @@ export function TaskEditModal({ task, projects, tags, onClose }: TaskEditModalPr
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-      <div className="w-full max-w-lg rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl">
+      <div className="w-full max-w-lg rounded-2xl border border-zinc-800 bg-zinc-900 shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
+        <div className="flex items-center justify-between border-b border-zinc-800 px-5 py-4">
           <div className="flex items-center gap-2">
-            <h2 className="text-base font-semibold text-slate-100">Editar tarefa</h2>
+            <h2 className="text-base font-semibold text-zinc-100">Editar tarefa</h2>
             {task.is_recurring && (
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600/20 px-2 py-0.5 text-xs text-emerald-400">
                 <RepeatIcon className="h-3 w-3" />
@@ -106,7 +106,7 @@ export function TaskEditModal({ task, projects, tags, onClose }: TaskEditModalPr
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-1 text-slate-500 hover:bg-slate-800 hover:text-slate-300 transition-colors active:scale-[0.98]"
+            className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-300 transition-colors active:scale-[0.98]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -123,13 +123,13 @@ export function TaskEditModal({ task, projects, tags, onClose }: TaskEditModalPr
           />
 
           <div className="flex flex-col gap-1.5">
-            <label className="text-sm font-medium text-slate-300">Descrição</label>
+            <label className="text-sm font-medium text-zinc-300">Descrição</label>
             <textarea
               rows={2}
               placeholder="Detalhes opcionais..."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 outline-none focus:border-emerald-500 transition-colors resize-none"
+              className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-500 outline-none focus:border-emerald-500 transition-colors resize-none"
             />
           </div>
 
@@ -184,7 +184,7 @@ export function TaskEditModal({ task, projects, tags, onClose }: TaskEditModalPr
           </div>
 
           <div className="flex flex-col gap-2">
-            <label className="text-sm font-medium text-slate-300">Tags</label>
+            <label className="text-sm font-medium text-zinc-300">Tags</label>
             <div className="flex flex-wrap gap-1.5">
               {tags.map((tag) => {
                 const selected = selectedTags.includes(tag.id);
@@ -206,7 +206,7 @@ export function TaskEditModal({ task, projects, tags, onClose }: TaskEditModalPr
 
           {error && <p className="text-sm text-red-400">{error}</p>}
 
-          <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-800 mt-1">
+          <div className="flex items-center justify-between gap-2 pt-1 border-t border-zinc-800 mt-1">
             {/* Delete */}
             <button
               type="button"
@@ -215,7 +215,7 @@ export function TaskEditModal({ task, projects, tags, onClose }: TaskEditModalPr
               className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm transition-colors active:scale-[0.98] ${
                 confirmDelete
                   ? "bg-red-600/20 text-red-400 border border-red-600/40"
-                  : "text-slate-600 hover:text-red-400"
+                  : "text-zinc-600 hover:text-red-400"
               }`}
             >
               <Trash2 className="h-3.5 w-3.5" />

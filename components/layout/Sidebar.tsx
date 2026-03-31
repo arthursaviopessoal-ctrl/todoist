@@ -100,10 +100,10 @@ export function Sidebar({ projects, tags }: SidebarProps) {
 
   return (
     <>
-      <aside className="flex h-full w-64 flex-col border-r border-slate-800 bg-slate-900/50 px-3 py-4">
+      <aside className="flex h-full w-64 flex-col border-r border-zinc-800 bg-zinc-900/50 px-3 py-4">
         {/* Logo */}
         <div className="mb-6 px-2">
-          <h1 className="text-lg font-bold text-slate-100 tracking-tight">
+          <h1 className="text-lg font-bold text-zinc-100 tracking-tight">
             <span className="text-emerald-400">●</span> Routine
           </h1>
         </div>
@@ -120,7 +120,7 @@ export function Sidebar({ projects, tags }: SidebarProps) {
                   "flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors active:scale-[0.98]",
                   active
                     ? "bg-emerald-600/20 text-emerald-400"
-                    : "text-slate-400 hover:bg-slate-800 hover:text-slate-200",
+                    : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200",
                 ].join(" ")}
               >
                 <Icon className="h-4 w-4 flex-shrink-0" />
@@ -130,13 +130,13 @@ export function Sidebar({ projects, tags }: SidebarProps) {
           })}
         </nav>
 
-        <div className="my-4 h-px bg-slate-800" />
+        <div className="my-4 h-px bg-zinc-800" />
 
         {/* Projects */}
         <div className="flex-1 overflow-y-auto">
           <button
             onClick={() => setProjectsOpen((o) => !o)}
-            className="flex w-full items-center justify-between px-2 py-1 text-xs font-semibold uppercase tracking-wider text-slate-500 hover:text-slate-400 transition-colors active:scale-[0.98]"
+            className="flex w-full items-center justify-between px-2 py-1 text-xs font-semibold uppercase tracking-wider text-zinc-500 hover:text-zinc-400 transition-colors active:scale-[0.98]"
           >
             <span className="flex items-center gap-1.5">
               <FolderKanban className="h-3.5 w-3.5" />
@@ -159,17 +159,17 @@ export function Sidebar({ projects, tags }: SidebarProps) {
                             <div
                               ref={drag.innerRef}
                               {...drag.draggableProps}
-                              className={`flex items-center gap-1 rounded-lg transition-colors ${snapshot.isDragging ? "bg-slate-800 opacity-90" : ""}`}
+                              className={`flex items-center gap-1 rounded-lg transition-colors ${snapshot.isDragging ? "bg-zinc-800 opacity-90" : ""}`}
                             >
                               <span
                                 {...drag.dragHandleProps}
-                                className="flex-shrink-0 cursor-grab pl-1 text-slate-700 hover:text-slate-500 active:cursor-grabbing"
+                                className="flex-shrink-0 cursor-grab pl-1 text-zinc-700 hover:text-zinc-500 active:cursor-grabbing"
                               >
                                 <GripVertical className="h-3.5 w-3.5" />
                               </span>
                               <Link
                                 href={`/projects/${project.id}`}
-                                className="flex flex-1 min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition-colors active:scale-[0.98]"
+                                className="flex flex-1 min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 transition-colors active:scale-[0.98]"
                               >
                                 <span
                                   className="h-2.5 w-2.5 rounded-full flex-shrink-0"
@@ -189,19 +189,19 @@ export function Sidebar({ projects, tags }: SidebarProps) {
 
               <button
                 onClick={() => setShowNewProject(true)}
-                className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs text-slate-600 hover:text-slate-400 transition-colors active:scale-[0.98]"
+                className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs text-zinc-600 hover:text-zinc-400 transition-colors active:scale-[0.98]"
               >
                 <Plus className="h-3.5 w-3.5" /> Novo projeto
               </button>
             </div>
           )}
 
-          <div className="my-2 h-px bg-slate-800/60" />
+          <div className="my-2 h-px bg-zinc-800/60" />
 
           {/* Fitness */}
           <button
             onClick={() => setFitnessOpen((o) => !o)}
-            className="flex w-full items-center justify-between px-2 py-1 text-xs font-semibold uppercase tracking-wider text-slate-500 hover:text-slate-400 transition-colors active:scale-[0.98]"
+            className="flex w-full items-center justify-between px-2 py-1 text-xs font-semibold uppercase tracking-wider text-zinc-500 hover:text-zinc-400 transition-colors active:scale-[0.98]"
           >
             <span className="flex items-center gap-1.5">
               <Dumbbell className="h-3.5 w-3.5" />
@@ -220,7 +220,7 @@ export function Sidebar({ projects, tags }: SidebarProps) {
                   "flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm transition-colors active:scale-[0.98]",
                   pathname === "/fitness/treino"
                     ? "bg-emerald-600/20 text-emerald-400"
-                    : "text-slate-400 hover:bg-slate-800 hover:text-slate-200",
+                    : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200",
                 ].join(" ")}
               >
                 <Dumbbell className="h-3.5 w-3.5 flex-shrink-0" />
@@ -232,7 +232,7 @@ export function Sidebar({ projects, tags }: SidebarProps) {
                   "flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm transition-colors active:scale-[0.98]",
                   pathname === "/fitness/dieta"
                     ? "bg-emerald-600/20 text-emerald-400"
-                    : "text-slate-400 hover:bg-slate-800 hover:text-slate-200",
+                    : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200",
                 ].join(" ")}
               >
                 <Salad className="h-3.5 w-3.5 flex-shrink-0" />
@@ -246,7 +246,7 @@ export function Sidebar({ projects, tags }: SidebarProps) {
         <form action={signOut}>
           <button
             type="submit"
-            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-slate-500 hover:bg-slate-800 hover:text-red-400 transition-colors active:scale-[0.98]"
+            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-zinc-500 hover:bg-zinc-800 hover:text-red-400 transition-colors active:scale-[0.98]"
           >
             <LogOut className="h-4 w-4" />
             Sair
@@ -257,12 +257,12 @@ export function Sidebar({ projects, tags }: SidebarProps) {
       {/* New Project Modal */}
       {showNewProject && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
-              <h2 className="text-base font-semibold text-slate-100">Novo projeto</h2>
+          <div className="w-full max-w-sm rounded-2xl border border-zinc-800 bg-zinc-900 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-zinc-800 px-5 py-4">
+              <h2 className="text-base font-semibold text-zinc-100">Novo projeto</h2>
               <button
                 onClick={() => { setShowNewProject(false); setProjectError(""); }}
-                className="rounded-lg p-1 text-slate-500 hover:bg-slate-800 hover:text-slate-300 transition-colors active:scale-[0.98]"
+                className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-300 transition-colors active:scale-[0.98]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -270,7 +270,7 @@ export function Sidebar({ projects, tags }: SidebarProps) {
 
             <form onSubmit={handleCreateProject} className="flex flex-col gap-4 p-5">
               <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium text-slate-300">Nome</label>
+                <label className="text-sm font-medium text-zinc-300">Nome</label>
                 <input
                   type="text"
                   placeholder="Ex: Trabalho, Pessoal..."
@@ -278,12 +278,12 @@ export function Sidebar({ projects, tags }: SidebarProps) {
                   onChange={(e) => setProjectName(e.target.value)}
                   autoFocus
                   required
-                  className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 outline-none focus:border-emerald-500 transition-colors"
+                  className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-500 outline-none focus:border-emerald-500 transition-colors"
                 />
               </div>
 
               <div className="flex flex-col gap-2">
-                <label className="text-sm font-medium text-slate-300">Cor</label>
+                <label className="text-sm font-medium text-zinc-300">Cor</label>
                 <div className="flex flex-wrap gap-2">
                   {PROJECT_COLORS.map((color) => (
                     <button
@@ -309,7 +309,7 @@ export function Sidebar({ projects, tags }: SidebarProps) {
                 <button
                   type="button"
                   onClick={() => { setShowNewProject(false); setProjectError(""); }}
-                  className="rounded-lg px-4 py-2 text-sm text-slate-400 hover:bg-slate-800 transition-colors active:scale-[0.98]"
+                  className="rounded-lg px-4 py-2 text-sm text-zinc-400 hover:bg-zinc-800 transition-colors active:scale-[0.98]"
                 >
                   Cancelar
                 </button>

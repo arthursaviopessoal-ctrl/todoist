@@ -3,13 +3,13 @@
 @theme {
   --font-sans: "Inter", sans-serif;
 
-  --color-background: #020617;
-  --color-surface: #0f172a;
-  --color-surface-2: #1e293b;
-  --color-border: #1e293b;
-  --color-border-subtle: #334155;
-  --color-foreground: #f1f5f9;
-  --color-muted: #94a3b8;
+  --color-background: #000000;
+  --color-surface: #111111;
+  --color-surface-2: #1a1a1a;
+  --color-border: #2a2a2a;
+  --color-border-subtle: #333333;
+  --color-foreground: #ededed;
+  --color-muted: #888888;
 
   --color-primary: #10b981;
   --color-primary-hover: #059669;
@@ -47,9 +47,9 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #334155;
+  background: #333333;
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+  background: #444444;
 }

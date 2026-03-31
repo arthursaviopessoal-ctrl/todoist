@@ -157,7 +157,7 @@ export function DietView({ initialData }: DietViewProps) {
   return (
     <div className="flex h-full flex-col">
       {/* Day tabs */}
-      <div className="flex gap-0.5 border-b border-slate-800 px-6 pt-3 overflow-x-auto">
+      <div className="flex gap-0.5 border-b border-zinc-800 px-6 pt-3 overflow-x-auto">
         {DAYS.map((day, i) => {
           const active = i === selectedTab;
           const hasDow = TAB_TO_DOW[i];
@@ -168,8 +168,8 @@ export function DietView({ initialData }: DietViewProps) {
               onClick={() => { setSelectedTab(i); setAddingTo(null); setEditingItemId(null); setAddSubTo(null); }}
               className={[
                 "relative flex-shrink-0 px-4 py-2.5 text-sm font-medium rounded-t-lg transition-colors active:scale-[0.98]",
-                active ? "text-emerald-400 bg-slate-800 border-b-2 border-emerald-500"
-                       : "text-slate-500 hover:text-slate-300 hover:bg-slate-800/50",
+                active ? "text-emerald-400 bg-zinc-800 border-b-2 border-emerald-500"
+                       : "text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800/50",
               ].join(" ")}
             >
               {day}
@@ -181,7 +181,7 @@ export function DietView({ initialData }: DietViewProps) {
         })}
 
         {/* Separator */}
-        <div className="flex-shrink-0 w-px bg-slate-700 mx-1 my-2" />
+        <div className="flex-shrink-0 w-px bg-zinc-700 mx-1 my-2" />
 
         {/* Padrão tab */}
         {(() => {
@@ -192,8 +192,8 @@ export function DietView({ initialData }: DietViewProps) {
               onClick={() => { setSelectedTab(7); setAddingTo(null); setEditingItemId(null); setAddSubTo(null); }}
               className={[
                 "relative flex-shrink-0 px-4 py-2.5 text-sm font-medium rounded-t-lg transition-colors active:scale-[0.98]",
-                active ? "text-amber-400 bg-slate-800 border-b-2 border-amber-500"
-                       : "text-slate-500 hover:text-slate-300 hover:bg-slate-800/50",
+                active ? "text-amber-400 bg-zinc-800 border-b-2 border-amber-500"
+                       : "text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800/50",
               ].join(" ")}
             >
               Padrão
@@ -209,17 +209,17 @@ export function DietView({ initialData }: DietViewProps) {
       <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
         {/* Copy from pattern banner */}
         {showCopyBtn && (
-          <div className="mb-4 flex items-center justify-between rounded-xl border border-slate-700/60 bg-slate-900/60 px-4 py-3 max-w-5xl">
-            <p className="text-sm text-slate-500">
+          <div className="mb-4 flex items-center justify-between rounded-xl border border-zinc-700/60 bg-zinc-900/60 px-4 py-3 max-w-5xl">
+            <p className="text-sm text-zinc-500">
               Usar dieta padrão como base para este dia
             </p>
             <button
               onClick={handleCopyFromPattern}
               disabled={isPending}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-600 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800 disabled:opacity-50 transition-colors active:scale-[0.98] flex-shrink-0 ml-4"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-600 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:bg-zinc-800 disabled:opacity-50 transition-colors active:scale-[0.98] flex-shrink-0 ml-4"
             >
               {isPending
-                ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-slate-400 border-t-transparent" />
+                ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-zinc-400 border-t-transparent" />
                 : <Copy className="h-3.5 w-3.5" />
               }
               Copiar dieta padrão
@@ -233,19 +233,19 @@ export function DietView({ initialData }: DietViewProps) {
             const isAdding = addingTo === key;
 
             return (
-              <div key={key} className={`rounded-xl border bg-slate-900/60 ${borderClass}`}>
+              <div key={key} className={`rounded-xl border bg-zinc-900/60 ${borderClass}`}>
                 {/* Meal header */}
-                <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800/60">
+                <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800/60">
                   <div className="flex items-center gap-2">
                     <span className={`h-2 w-2 rounded-full ${dotColor}`} />
                     <h3 className={`font-semibold text-sm ${textColor}`}>{label}</h3>
                     {mealItems.length > 0 && (
-                      <span className="text-xs text-slate-600">{mealItems.length} {mealItems.length === 1 ? "item" : "itens"}</span>
+                      <span className="text-xs text-zinc-600">{mealItems.length} {mealItems.length === 1 ? "item" : "itens"}</span>
                     )}
                   </div>
                   <button
                     onClick={() => isAdding ? setAddingTo(null) : openAddItem(key)}
-                    className="rounded-lg p-1.5 text-slate-600 hover:text-emerald-400 transition-colors active:scale-[0.98]"
+                    className="rounded-lg p-1.5 text-zinc-600 hover:text-emerald-400 transition-colors active:scale-[0.98]"
                   >
                     {isAdding ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
                   </button>
@@ -253,7 +253,7 @@ export function DietView({ initialData }: DietViewProps) {
 
                 <div className="px-4 py-3 flex flex-col gap-1.5">
                   {mealItems.length === 0 && !isAdding && (
-                    <p className="text-xs text-slate-700 py-1">Nenhum alimento cadastrado</p>
+                    <p className="text-xs text-zinc-700 py-1">Nenhum alimento cadastrado</p>
                   )}
 
                   {mealItems.map((item) => {
@@ -262,7 +262,7 @@ export function DietView({ initialData }: DietViewProps) {
                     const isEditing = editingItemId === item.id;
 
                     return (
-                      <div key={item.id} className="rounded-lg border border-slate-800 bg-slate-950/60">
+                      <div key={item.id} className="rounded-lg border border-zinc-800 bg-zinc-950/60">
                         {isEditing ? (
                           /* Edit form */
                           <form onSubmit={handleEditItem} className="p-3 flex flex-col gap-2">
@@ -270,20 +270,20 @@ export function DietView({ initialData }: DietViewProps) {
                               required autoFocus
                               value={editForm.name}
                               onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))}
-                              className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-sm text-slate-100 outline-none focus:border-emerald-500 transition-colors"
+                              className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-sm text-zinc-100 outline-none focus:border-emerald-500 transition-colors"
                             />
                             <div className="flex gap-2 items-center">
                               <input
                                 type="number" placeholder="Quantidade"
                                 value={editForm.amount}
                                 onChange={(e) => setEditForm((f) => ({ ...f, amount: e.target.value }))}
-                                className="flex-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-sm text-slate-100 placeholder-slate-600 outline-none focus:border-emerald-500 transition-colors"
+                                className="flex-1 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-sm text-zinc-100 placeholder-zinc-600 outline-none focus:border-emerald-500 transition-colors"
                               />
-                              <div className="flex rounded-lg border border-slate-700 overflow-hidden flex-shrink-0">
+                              <div className="flex rounded-lg border border-zinc-700 overflow-hidden flex-shrink-0">
                                 {(["g", "un"] as const).map((m) => (
                                   <button key={m} type="button"
                                     onClick={() => setEditForm((f) => ({ ...f, measurement: m }))}
-                                    className={`px-3 py-1.5 text-sm font-medium transition-colors ${editForm.measurement === m ? "bg-emerald-600 text-white" : "text-slate-500 bg-slate-900 hover:text-slate-300"}`}
+                                    className={`px-3 py-1.5 text-sm font-medium transition-colors ${editForm.measurement === m ? "bg-emerald-600 text-white" : "text-zinc-500 bg-zinc-900 hover:text-zinc-300"}`}
                                   >{m}</button>
                                 ))}
                               </div>
@@ -292,7 +292,7 @@ export function DietView({ initialData }: DietViewProps) {
                                 <Check className="h-4 w-4" />
                               </button>
                               <button type="button" onClick={() => setEditingItemId(null)}
-                                className="rounded-lg p-2 text-slate-600 hover:text-slate-400 transition-colors active:scale-[0.98]">
+                                className="rounded-lg p-2 text-zinc-600 hover:text-zinc-400 transition-colors active:scale-[0.98]">
                                 <X className="h-4 w-4" />
                               </button>
                             </div>
@@ -301,30 +301,30 @@ export function DietView({ initialData }: DietViewProps) {
                           /* Display row */
                           <div className="flex items-center gap-2 px-3 py-2">
                             <div className="flex-1 min-w-0 flex items-center gap-2">
-                              <span className="text-sm text-slate-200 truncate">{item.name}</span>
+                              <span className="text-sm text-zinc-200 truncate">{item.name}</span>
                               {item.grams && (
-                                <span className="flex-shrink-0 text-xs text-slate-500 bg-slate-800 rounded px-1.5 py-0.5">
+                                <span className="flex-shrink-0 text-xs text-zinc-500 bg-zinc-800 rounded px-1.5 py-0.5">
                                   {item.grams}{item.measurement === "un" ? " un" : "g"}
                                 </span>
                               )}
                             </div>
                             <div className="flex items-center gap-0.5 flex-shrink-0">
                               <button onClick={() => openAddSub(item.id)}
-                                className="rounded px-1.5 py-0.5 text-[10px] font-medium text-slate-600 hover:text-emerald-400 hover:bg-slate-800 transition-colors">
+                                className="rounded px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 hover:text-emerald-400 hover:bg-zinc-800 transition-colors">
                                 + sub
                               </button>
                               {item.substitutes.length > 0 && (
                                 <button onClick={() => toggleExpand(item.id)}
-                                  className="rounded p-1 text-slate-600 hover:text-slate-400 transition-colors active:scale-[0.98]">
+                                  className="rounded p-1 text-zinc-600 hover:text-zinc-400 transition-colors active:scale-[0.98]">
                                   {expanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
                                 </button>
                               )}
                               <button onClick={() => openEditItem(item)}
-                                className="rounded p-1 text-slate-700 hover:text-slate-400 transition-colors active:scale-[0.98]">
+                                className="rounded p-1 text-zinc-700 hover:text-zinc-400 transition-colors active:scale-[0.98]">
                                 <Pencil className="h-3 w-3" />
                               </button>
                               <button onClick={() => handleDeleteItem(item.id)}
-                                className="rounded p-1 text-slate-700 hover:text-red-400 transition-colors active:scale-[0.98]">
+                                className="rounded p-1 text-zinc-700 hover:text-red-400 transition-colors active:scale-[0.98]">
                                 <Trash2 className="h-3 w-3" />
                               </button>
                             </div>
@@ -334,16 +334,16 @@ export function DietView({ initialData }: DietViewProps) {
                         {/* Add substitute form */}
                         {isAddingSub && (
                           <form onSubmit={(e) => handleAddSub(e, item.id)}
-                            className="border-t border-slate-800 px-3 py-2 flex gap-2 items-center">
+                            className="border-t border-zinc-800 px-3 py-2 flex gap-2 items-center">
                             <input required autoFocus placeholder="Nome do substituto *"
                               value={subForm.name}
                               onChange={(e) => setSubForm((f) => ({ ...f, name: e.target.value }))}
-                              className="flex-1 min-w-0 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-600 outline-none focus:border-emerald-500 transition-colors"
+                              className="flex-1 min-w-0 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-100 placeholder-zinc-600 outline-none focus:border-emerald-500 transition-colors"
                             />
                             <input type="number" placeholder="g"
                               value={subForm.grams}
                               onChange={(e) => setSubForm((f) => ({ ...f, grams: e.target.value }))}
-                              className="w-16 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-600 outline-none focus:border-emerald-500 transition-colors"
+                              className="w-16 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-100 placeholder-zinc-600 outline-none focus:border-emerald-500 transition-colors"
                             />
                             <button type="submit" disabled={isPending}
                               className="rounded-lg bg-emerald-600 p-1.5 text-white hover:bg-emerald-500 disabled:opacity-50 transition-colors active:scale-[0.98]">
@@ -354,17 +354,17 @@ export function DietView({ initialData }: DietViewProps) {
 
                         {/* Substitutes list */}
                         {expanded && item.substitutes.length > 0 && (
-                          <div className="border-t border-slate-800/60 px-3 py-2 flex flex-col gap-1">
-                            <p className="text-[10px] uppercase tracking-wider text-slate-600 mb-1">Substitutos</p>
+                          <div className="border-t border-zinc-800/60 px-3 py-2 flex flex-col gap-1">
+                            <p className="text-[10px] uppercase tracking-wider text-zinc-600 mb-1">Substitutos</p>
                             {item.substitutes.map((sub) => (
                               <div key={sub.id} className="flex items-center gap-2 py-0.5">
-                                <span className="text-slate-700 text-xs select-none">↳</span>
-                                <span className="flex-1 text-xs text-slate-400 truncate">{sub.name}</span>
+                                <span className="text-zinc-700 text-xs select-none">↳</span>
+                                <span className="flex-1 text-xs text-zinc-400 truncate">{sub.name}</span>
                                 {sub.grams && (
-                                  <span className="text-xs text-slate-600 bg-slate-800 rounded px-1.5 py-0.5 flex-shrink-0">{sub.grams}g</span>
+                                  <span className="text-xs text-zinc-600 bg-zinc-800 rounded px-1.5 py-0.5 flex-shrink-0">{sub.grams}g</span>
                                 )}
                                 <button onClick={() => handleDeleteSub(sub.id)}
-                                  className="rounded p-0.5 text-slate-700 hover:text-red-400 transition-colors active:scale-[0.98]">
+                                  className="rounded p-0.5 text-zinc-700 hover:text-red-400 transition-colors active:scale-[0.98]">
                                   <Trash2 className="h-3 w-3" />
                                 </button>
                               </div>
@@ -381,19 +381,19 @@ export function DietView({ initialData }: DietViewProps) {
                       <input required autoFocus placeholder="Nome do alimento *"
                         value={itemForm.name}
                         onChange={(e) => setItemForm((f) => ({ ...f, name: e.target.value }))}
-                        className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder-slate-600 outline-none focus:border-emerald-500 transition-colors"
+                        className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600 outline-none focus:border-emerald-500 transition-colors"
                       />
                       <div className="flex gap-2 items-center">
                         <input type="number" placeholder="Quantidade"
                           value={itemForm.amount}
                           onChange={(e) => setItemForm((f) => ({ ...f, amount: e.target.value }))}
-                          className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder-slate-600 outline-none focus:border-emerald-500 transition-colors"
+                          className="flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600 outline-none focus:border-emerald-500 transition-colors"
                         />
-                        <div className="flex rounded-lg border border-slate-700 overflow-hidden flex-shrink-0">
+                        <div className="flex rounded-lg border border-zinc-700 overflow-hidden flex-shrink-0">
                           {(["g", "un"] as const).map((m) => (
                             <button key={m} type="button"
                               onClick={() => setItemForm((f) => ({ ...f, measurement: m }))}
-                              className={`px-3 py-2 text-sm font-medium transition-colors ${itemForm.measurement === m ? "bg-emerald-600 text-white" : "text-slate-500 hover:text-slate-300 bg-slate-950"}`}
+                              className={`px-3 py-2 text-sm font-medium transition-colors ${itemForm.measurement === m ? "bg-emerald-600 text-white" : "text-zinc-500 hover:text-zinc-300 bg-zinc-950"}`}
                             >{m}</button>
                           ))}
                         </div>

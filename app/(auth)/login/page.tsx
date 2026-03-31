@@ -29,12 +29,12 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-8 shadow-2xl backdrop-blur-sm">
+    <div className="rounded-2xl border border-zinc-800 bg-zinc-900/80 p-8 shadow-2xl backdrop-blur-sm">
       <div className="mb-8 text-center">
-        <h1 className="text-2xl font-bold text-slate-100">
+        <h1 className="text-2xl font-bold text-zinc-100">
           <span className="text-emerald-400">●</span> Routine
         </h1>
-        <p className="mt-2 text-sm text-slate-500">Bem-vindo de volta</p>
+        <p className="mt-2 text-sm text-zinc-500">Bem-vindo de volta</p>
       </div>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -68,7 +68,7 @@ export default function LoginPage() {
         </Button>
       </form>
 
-      <p className="mt-6 text-center text-sm text-slate-500">
+      <p className="mt-6 text-center text-sm text-zinc-500">
         Não tem conta?{" "}
         <Link
           href="/register"

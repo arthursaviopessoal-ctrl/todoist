@@ -61,10 +61,10 @@ export function WeekView({ tasks, projects, tags }: WeekViewProps) {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between border-b border-slate-800 px-6 py-4">
+      <div className="flex items-center justify-between border-b border-zinc-800 px-6 py-4">
         <div>
-          <h2 className="text-lg font-semibold text-slate-100">Esta semana</h2>
-          <p className="text-sm text-slate-500">Próximos 7 dias</p>
+          <h2 className="text-lg font-semibold text-zinc-100">Esta semana</h2>
+          <p className="text-sm text-zinc-500">Próximos 7 dias</p>
         </div>
         <button
           onClick={() => setShowModal(true)}
@@ -85,42 +85,42 @@ export function WeekView({ tasks, projects, tags }: WeekViewProps) {
               <div
                 key={day.toISOString()}
                 className={[
-                  "flex w-60 flex-shrink-0 flex-col rounded-xl border bg-slate-900/40",
-                  isToday ? "border-emerald-700/50" : "border-slate-800",
+                  "flex w-60 flex-shrink-0 flex-col rounded-xl border bg-zinc-900/40",
+                  isToday ? "border-emerald-700/50" : "border-zinc-800",
                 ].join(" ")}
               >
                 <div
                   className={[
                     "flex items-center gap-2 border-b px-3 py-2.5",
-                    isToday ? "border-emerald-700/50" : "border-slate-800",
+                    isToday ? "border-emerald-700/50" : "border-zinc-800",
                   ].join(" ")}
                 >
                   <div>
                     <p
                       className={`text-xs font-semibold uppercase tracking-wide ${
-                        isToday ? "text-emerald-400" : "text-slate-500"
+                        isToday ? "text-emerald-400" : "text-zinc-500"
                       }`}
                     >
                       {day.toLocaleDateString("pt-BR", { weekday: "short" })}
                     </p>
-                    <p className={`text-sm font-medium ${isToday ? "text-emerald-300" : "text-slate-300"}`}>
+                    <p className={`text-sm font-medium ${isToday ? "text-emerald-300" : "text-zinc-300"}`}>
                       {day.getDate()} de{" "}
                       {day.toLocaleDateString("pt-BR", { month: "short" })}
                     </p>
                   </div>
-                  <span className="ml-auto text-xs text-slate-600 bg-slate-800 rounded-full px-1.5 py-0.5">
+                  <span className="ml-auto text-xs text-zinc-600 bg-zinc-800 rounded-full px-1.5 py-0.5">
                     {dayTasks.length}
                   </span>
                 </div>
 
                 <div className="flex flex-1 flex-col gap-1.5 p-2 overflow-y-auto max-h-[60vh]">
                   {dayTasks.length === 0 ? (
-                    <p className="py-4 text-center text-xs text-slate-700">Livre</p>
+                    <p className="py-4 text-center text-xs text-zinc-700">Livre</p>
                   ) : (
                     dayTasks.map((task) => (
                       <div
                         key={task.id}
-                        className="relative rounded-lg border border-slate-800 bg-slate-900 p-2.5 hover:border-slate-700 transition-colors cursor-pointer"
+                        className="relative rounded-lg border border-zinc-800 bg-zinc-900 p-2.5 hover:border-zinc-700 transition-colors cursor-pointer"
                         onClick={() => setEditingTask(task)}
                       >
                         <div className="absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-current"
@@ -129,15 +129,15 @@ export function WeekView({ tasks, projects, tags }: WeekViewProps) {
                         <div className="flex items-start gap-2 pl-2">
                           <button
                             onClick={(e) => { e.stopPropagation(); handleComplete(task.id); }}
-                            className="mt-0.5 flex-shrink-0 text-slate-600 hover:text-emerald-400 transition-colors active:scale-[0.98]"
+                            className="mt-0.5 flex-shrink-0 text-zinc-600 hover:text-emerald-400 transition-colors active:scale-[0.98]"
                           >
                             <CheckCircle2 className="h-4 w-4" />
                           </button>
                           <div className="min-w-0">
-                            <p className="text-xs font-medium text-slate-200 leading-snug">{task.title}</p>
+                            <p className="text-xs font-medium text-zinc-200 leading-snug">{task.title}</p>
                             <div className="mt-1 flex flex-wrap gap-1">
                               {task.has_time && task.execution_date && task.execution_date.includes("T") && (
-                                <span className="flex items-center gap-0.5 text-xs text-slate-600">
+                                <span className="flex items-center gap-0.5 text-xs text-zinc-600">
                                   <Clock className="h-2.5 w-2.5" />
                                   {task.execution_date.split("T")[1].slice(0, 5)}
                                 </span>

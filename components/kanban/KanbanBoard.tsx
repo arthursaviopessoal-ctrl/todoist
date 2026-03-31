@@ -131,10 +131,10 @@ export function KanbanBoard({ initialTasks, projects, tags }: KanbanBoardProps) 
   return (
     <div className="flex h-full flex-col">
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-slate-800 px-6 py-4">
+      <div className="flex items-center justify-between border-b border-zinc-800 px-6 py-4">
         <div>
-          <h2 className="text-lg font-semibold text-slate-100">Tarefas do dia</h2>
-          <p className="text-sm text-slate-500">
+          <h2 className="text-lg font-semibold text-zinc-100">Tarefas do dia</h2>
+          <p className="text-sm text-zinc-500">
             {new Date().toLocaleDateString("pt-BR", {
               weekday: "long",
               day: "numeric",
@@ -152,7 +152,7 @@ export function KanbanBoard({ initialTasks, projects, tags }: KanbanBoardProps) 
                 "inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors active:scale-[0.98]",
                 filter !== "none"
                   ? "border-emerald-600 bg-emerald-600/20 text-emerald-400"
-                  : "border-slate-700 text-slate-400 hover:bg-slate-800 hover:text-slate-200",
+                  : "border-zinc-700 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200",
               ].join(" ")}
             >
               <SlidersHorizontal className="h-4 w-4" />
@@ -160,7 +160,7 @@ export function KanbanBoard({ initialTasks, projects, tags }: KanbanBoardProps) 
             </button>
 
             {showFilters && (
-              <div className="absolute right-0 top-full mt-1 z-30 w-48 rounded-xl border border-slate-700 bg-slate-900 shadow-xl py-1">
+              <div className="absolute right-0 top-full mt-1 z-30 w-48 rounded-xl border border-zinc-700 bg-zinc-900 shadow-xl py-1">
                 {FILTER_OPTIONS.map((opt) => (
                   <button
                     key={opt}
@@ -169,7 +169,7 @@ export function KanbanBoard({ initialTasks, projects, tags }: KanbanBoardProps) 
                       "flex w-full items-center gap-2 px-3 py-2 text-sm transition-colors",
                       filter === opt
                         ? "bg-emerald-600/20 text-emerald-400"
-                        : "text-slate-400 hover:bg-slate-800 hover:text-slate-200",
+                        : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200",
                     ].join(" ")}
                   >
                     {filter === opt && <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />}
@@ -195,12 +195,12 @@ export function KanbanBoard({ initialTasks, projects, tags }: KanbanBoardProps) 
         {optimisticTasks.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-64 text-center">
             <div className="text-4xl mb-3">✅</div>
-            <p className="text-slate-400 font-medium">Tudo em dia!</p>
-            <p className="text-sm text-slate-600 mt-1">Nenhuma tarefa para hoje.</p>
+            <p className="text-zinc-400 font-medium">Tudo em dia!</p>
+            <p className="text-sm text-zinc-600 mt-1">Nenhuma tarefa para hoje.</p>
           </div>
         ) : groups.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-64 text-center">
-            <p className="text-slate-500">Nenhuma tarefa com este filtro.</p>
+            <p className="text-zinc-500">Nenhuma tarefa com este filtro.</p>
           </div>
         ) : (
           <DragDropContext onDragEnd={handleDragEnd}>
@@ -208,17 +208,17 @@ export function KanbanBoard({ initialTasks, projects, tags }: KanbanBoardProps) 
               {groups.map(([laneId, group]) => (
                 <div
                   key={laneId}
-                  className="flex w-72 flex-shrink-0 flex-col rounded-xl border border-slate-800 bg-slate-900/40"
+                  className="flex w-72 flex-shrink-0 flex-col rounded-xl border border-zinc-800 bg-zinc-900/40"
                 >
-                  <div className="flex items-center gap-2 border-b border-slate-800 px-3 py-2.5">
+                  <div className="flex items-center gap-2 border-b border-zinc-800 px-3 py-2.5">
                     <span
                       className="h-2 w-2 rounded-full flex-shrink-0"
                       style={{ backgroundColor: group.color }}
                     />
-                    <span className="text-sm font-medium text-slate-300 truncate">
+                    <span className="text-sm font-medium text-zinc-300 truncate">
                       {group.label}
                     </span>
-                    <span className="ml-auto text-xs text-slate-600 bg-slate-800 rounded-full px-1.5 py-0.5">
+                    <span className="ml-auto text-xs text-zinc-600 bg-zinc-800 rounded-full px-1.5 py-0.5">
                       {group.tasks.length}
                     </span>
                   </div>

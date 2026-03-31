@@ -50,23 +50,23 @@ export function AnalyticsCharts({ dailyData, priorityBreakdown }: AnalyticsChart
       {/* Stats row */}
       <div className="grid grid-cols-3 gap-4">
         {[
-          { label: "Tarefas (7d)", value: totalTasks, color: "text-slate-100" },
+          { label: "Tarefas (7d)", value: totalTasks, color: "text-zinc-100" },
           { label: "Concluídas", value: completedTasks, color: "text-emerald-400" },
           { label: "Taxa de conclusão", value: `${completionRate}%`, color: "text-teal-400" },
         ].map((stat) => (
           <div
             key={stat.label}
-            className="rounded-xl border border-slate-800 bg-slate-900/60 p-4"
+            className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4"
           >
-            <p className="text-xs text-slate-500 uppercase tracking-wide">{stat.label}</p>
+            <p className="text-xs text-zinc-500 uppercase tracking-wide">{stat.label}</p>
             <p className={`mt-1 text-2xl font-bold ${stat.color}`}>{stat.value}</p>
           </div>
         ))}
       </div>
 
       {/* Daily bar chart */}
-      <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
-        <h3 className="mb-4 text-sm font-semibold text-slate-300">Tarefas por dia (últimos 7 dias)</h3>
+      <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
+        <h3 className="mb-4 text-sm font-semibold text-zinc-300">Tarefas por dia (últimos 7 dias)</h3>
         <ResponsiveContainer width="100%" height={200}>
           <BarChart data={dailyData} barGap={4}>
             <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />
@@ -90,10 +90,10 @@ export function AnalyticsCharts({ dailyData, priorityBreakdown }: AnalyticsChart
       </div>
 
       {/* Priority pie chart */}
-      <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
-        <h3 className="mb-4 text-sm font-semibold text-slate-300">Distribuição por prioridade</h3>
+      <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
+        <h3 className="mb-4 text-sm font-semibold text-zinc-300">Distribuição por prioridade</h3>
         {priorityBreakdown.every((p) => p.count === 0) ? (
-          <p className="py-8 text-center text-sm text-slate-600">Nenhuma tarefa no período.</p>
+          <p className="py-8 text-center text-sm text-zinc-600">Nenhuma tarefa no período.</p>
         ) : (
           <ResponsiveContainer width="100%" height={200}>
             <PieChart>
