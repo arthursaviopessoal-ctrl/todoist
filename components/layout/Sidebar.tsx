@@ -17,6 +17,7 @@ import {
   Inbox,
   Target,
   Repeat2,
+  Home,
 } from "lucide-react";
 import { useState, useTransition, useEffect } from "react";
 import { DragDropContext, Droppable, Draggable, type DropResult } from "@hello-pangea/dnd";
@@ -30,6 +31,7 @@ interface SidebarProps {
 }
 
 const navItems = [
+  { href: "/home", icon: Home, label: "Home" },
   { href: "/dashboard", icon: LayoutDashboard, label: "Hoje" },
   { href: "/inbox", icon: Inbox, label: "Caixa de entrada" },
   { href: "/metas", icon: Target, label: "Metas" },
