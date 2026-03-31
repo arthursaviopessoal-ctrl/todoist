@@ -8,6 +8,15 @@ import type { Project, Tag, TaskWithTags } from "@/types/database";
 import { fetchCalendarEvents, hasGoogleConnection } from "@/lib/google-calendar";
 import type { GoogleCalendarEvent } from "@/lib/google-calendar-utils";
 
+// ─── Timezone ────────────────────────────────────────────────────────────────
+
+/** Returns today's date string in Brazil (America/Sao_Paulo) as "YYYY-MM-DD" */
+function brazilDateStr(offsetDays = 0): string {
+  const d = new Date();
+  if (offsetDays) d.setUTCDate(d.getUTCDate() + offsetDays);
+  return d.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+}
+
 // ─── Auth ────────────────────────────────────────────────────────────────────
 
 export async function signUp(email: string, password: string) {
@@ -251,9 +260,8 @@ export async function updateTaskDate(id: string, execution_date: string | null) 
 export async function getTodayTasks(): Promise<TaskWithTags[]> {
   const supabase = await createClient();
   const db = supabase as any;
-  const today = new Date();
-  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate()).toISOString();
-  const end = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1).toISOString();
+  const start = brazilDateStr();      // "YYYY-MM-DD"
+  const end = brazilDateStr(1);       // "YYYY-MM-DD" (tomorrow)
 
   const { data: tasks } = await db
     .from("tasks")
@@ -272,9 +280,8 @@ export async function getTodayTasks(): Promise<TaskWithTags[]> {
 export async function getWeekTasks(): Promise<TaskWithTags[]> {
   const supabase = await createClient();
   const db = supabase as any;
-  const today = new Date();
-  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate()).toISOString();
-  const end = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 7).toISOString();
+  const start = brazilDateStr();      // "YYYY-MM-DD"
+  const end = brazilDateStr(7);       // 7 days ahead
 
   const { data: tasks } = await db
     .from("tasks")
