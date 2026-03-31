@@ -2,7 +2,7 @@
 
 import { useState, useOptimistic, useTransition } from "react";
 import { DragDropContext, Droppable, type DropResult } from "@hello-pangea/dnd";
-import { Plus } from "lucide-react";
+import { Plus, SlidersHorizontal } from "lucide-react";
 import { TaskCard } from "./TaskCard";
 import { AddTaskModal } from "@/components/tasks/AddTaskModal";
 import { TaskEditModal } from "@/components/tasks/TaskEditModal";
@@ -14,6 +14,8 @@ interface KanbanBoardProps {
   projects: Project[];
   tags: Tag[];
 }
+
+type FilterMode = "none" | "project" | "date" | "p1" | "p2" | "p3";
 
 const COLUMN_ORDER = [
   "Sucesso Extremo",
@@ -42,7 +44,6 @@ function groupByTag(tasks: TaskWithTags[]) {
 
   const entries = Object.entries(groups).filter(([, g]) => g.tasks.length > 0);
 
-  // Sort by fixed order; unknown tags go to the end, untagged goes last
   entries.sort(([idA, a], [idB, b]) => {
     if (idA === "untagged") return 1;
     if (idB === "untagged") return -1;
@@ -57,9 +58,50 @@ function groupByTag(tasks: TaskWithTags[]) {
   return entries;
 }
 
+/** Within each kanban column, sort tasks by the active filter */
+function sortTasksInColumn(tasks: TaskWithTags[], filter: FilterMode): TaskWithTags[] {
+  if (filter === "project") {
+    return [...tasks].sort((a, b) => {
+      const pa = a.project?.name ?? "";
+      const pb = b.project?.name ?? "";
+      return pa.localeCompare(pb);
+    });
+  }
+  if (filter === "date") {
+    return [...tasks].sort((a, b) => {
+      if (!a.execution_date && !b.execution_date) return 0;
+      if (!a.execution_date) return 1;
+      if (!b.execution_date) return -1;
+      return a.execution_date.localeCompare(b.execution_date);
+    });
+  }
+  return tasks;
+}
+
+/** Filter tasks by priority */
+function filterByPriority(tasks: TaskWithTags[], filter: FilterMode): TaskWithTags[] {
+  if (filter === "p1") return tasks.filter((t) => t.priority_level === 1);
+  if (filter === "p2") return tasks.filter((t) => t.priority_level === 2);
+  if (filter === "p3") return tasks.filter((t) => t.priority_level === 3);
+  return tasks;
+}
+
+const FILTER_LABELS: Record<FilterMode, string> = {
+  none: "Sem filtro",
+  project: "Projeto",
+  date: "Data",
+  p1: "P1 — Urgente",
+  p2: "P2 — Alta",
+  p3: "P3 — Média",
+};
+
+const FILTER_OPTIONS: FilterMode[] = ["none", "project", "date", "p1", "p2", "p3"];
+
 export function KanbanBoard({ initialTasks, projects, tags }: KanbanBoardProps) {
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingTask, setEditingTask] = useState<TaskWithTags | null>(null);
+  const [filter, setFilter] = useState<FilterMode>("none");
+  const [showFilters, setShowFilters] = useState(false);
   const [, startTransition] = useTransition();
 
   const [optimisticTasks, removeOptimisticTask] = useOptimistic(
@@ -79,7 +121,12 @@ export function KanbanBoard({ initialTasks, projects, tags }: KanbanBoardProps) 
     if (!result.destination) return;
   }
 
-  const groups = groupByTag(optimisticTasks);
+  // Apply priority filter first, then group by tag, then sort within columns
+  const filteredTasks = filterByPriority(optimisticTasks, filter);
+  const groups = groupByTag(filteredTasks).map(([laneId, group]) => [
+    laneId,
+    { ...group, tasks: sortTasksInColumn(group.tasks, filter) },
+  ] as [string, { label: string; color: string; tasks: TaskWithTags[] }]);
 
   return (
     <div className="flex h-full flex-col">
@@ -95,22 +142,65 @@ export function KanbanBoard({ initialTasks, projects, tags }: KanbanBoardProps) 
             })}
           </p>
         </div>
-        <button
-          onClick={() => setShowAddModal(true)}
-          className="inline-flex items-center gap-2 rounded-lg border border-emerald-600 bg-emerald-600/20 px-3 py-2 text-sm font-medium text-emerald-400 hover:bg-emerald-600/30 transition-colors active:scale-[0.98]"
-        >
-          <Plus className="h-4 w-4" />
-          Nova tarefa
-        </button>
+
+        <div className="flex items-center gap-2">
+          {/* Filter picker */}
+          <div className="relative">
+            <button
+              onClick={() => setShowFilters((o) => !o)}
+              className={[
+                "inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors active:scale-[0.98]",
+                filter !== "none"
+                  ? "border-emerald-600 bg-emerald-600/20 text-emerald-400"
+                  : "border-slate-700 text-slate-400 hover:bg-slate-800 hover:text-slate-200",
+              ].join(" ")}
+            >
+              <SlidersHorizontal className="h-4 w-4" />
+              {filter !== "none" ? FILTER_LABELS[filter] : "Filtrar"}
+            </button>
+
+            {showFilters && (
+              <div className="absolute right-0 top-full mt-1 z-30 w-48 rounded-xl border border-slate-700 bg-slate-900 shadow-xl py-1">
+                {FILTER_OPTIONS.map((opt) => (
+                  <button
+                    key={opt}
+                    onClick={() => { setFilter(opt); setShowFilters(false); }}
+                    className={[
+                      "flex w-full items-center gap-2 px-3 py-2 text-sm transition-colors",
+                      filter === opt
+                        ? "bg-emerald-600/20 text-emerald-400"
+                        : "text-slate-400 hover:bg-slate-800 hover:text-slate-200",
+                    ].join(" ")}
+                  >
+                    {filter === opt && <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />}
+                    {FILTER_LABELS[opt]}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <button
+            onClick={() => setShowAddModal(true)}
+            className="inline-flex items-center gap-2 rounded-lg border border-emerald-600 bg-emerald-600/20 px-3 py-2 text-sm font-medium text-emerald-400 hover:bg-emerald-600/30 transition-colors active:scale-[0.98]"
+          >
+            <Plus className="h-4 w-4" />
+            Nova tarefa
+          </button>
+        </div>
       </div>
 
       {/* Kanban lanes */}
-      <div className="flex-1 overflow-x-auto px-6 py-4">
+      <div className="flex-1 overflow-x-auto px-6 py-4" onClick={() => showFilters && setShowFilters(false)}>
         {optimisticTasks.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-64 text-center">
             <div className="text-4xl mb-3">✅</div>
             <p className="text-slate-400 font-medium">Tudo em dia!</p>
             <p className="text-sm text-slate-600 mt-1">Nenhuma tarefa para hoje.</p>
+          </div>
+        ) : groups.length === 0 ? (
+          <div className="flex flex-col items-center justify-center h-64 text-center">
+            <p className="text-slate-500">Nenhuma tarefa com este filtro.</p>
           </div>
         ) : (
           <DragDropContext onDragEnd={handleDragEnd}>
@@ -168,7 +258,7 @@ export function KanbanBoard({ initialTasks, projects, tags }: KanbanBoardProps) 
           projects={projects}
           tags={tags}
           onClose={() => setShowAddModal(false)}
-          defaultDate={new Date().toISOString().slice(0, 16)}
+          defaultDate={new Date().toISOString().slice(0, 10)}
         />
       )}
 

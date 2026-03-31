@@ -7,7 +7,6 @@ import {
   CalendarDays,
   BarChart2,
   FolderKanban,
-  Tag,
   LogOut,
   Plus,
   ChevronDown,
@@ -15,6 +14,7 @@ import {
   GripVertical,
   Dumbbell,
   Salad,
+  Inbox,
 } from "lucide-react";
 import { useState, useTransition, useEffect } from "react";
 import { DragDropContext, Droppable, Draggable, type DropResult } from "@hello-pangea/dnd";
@@ -28,6 +28,7 @@ interface SidebarProps {
 
 const navItems = [
   { href: "/dashboard", icon: LayoutDashboard, label: "Hoje" },
+  { href: "/inbox", icon: Inbox, label: "Caixa de entrada" },
   { href: "/week", icon: CalendarDays, label: "Esta semana" },
   { href: "/agenda", icon: CalendarDays, label: "Agenda" },
   { href: "/analytics", icon: BarChart2, label: "Análises" },
@@ -58,7 +59,6 @@ export function Sidebar({ projects, tags }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [projectsOpen, setProjectsOpen] = useState(true);
-  const [tagsOpen, setTagsOpen] = useState(false);
   const [fitnessOpen, setFitnessOpen] = useState(pathname.startsWith("/fitness"));
   const [showNewProject, setShowNewProject] = useState(false);
   const [projectName, setProjectName] = useState("");
@@ -196,39 +196,6 @@ export function Sidebar({ projects, tags }: SidebarProps) {
             </div>
           )}
 
-          <div className="my-2 h-px bg-slate-800/60" />
-
-          {/* Tags */}
-          <button
-            onClick={() => setTagsOpen((o) => !o)}
-            className="flex w-full items-center justify-between px-2 py-1 text-xs font-semibold uppercase tracking-wider text-slate-500 hover:text-slate-400 transition-colors active:scale-[0.98]"
-          >
-            <span className="flex items-center gap-1.5">
-              <Tag className="h-3.5 w-3.5" />
-              Tags
-            </span>
-            <ChevronDown
-              className={`h-3.5 w-3.5 transition-transform ${tagsOpen ? "rotate-0" : "-rotate-90"}`}
-            />
-          </button>
-
-          {tagsOpen && (
-            <div className="mt-1 flex flex-col gap-0.5">
-              {tags.map((tag) => (
-                <Link
-                  key={tag.id}
-                  href={`/tags/${tag.id}`}
-                  className="flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition-colors active:scale-[0.98]"
-                >
-                  <span
-                    className="h-2.5 w-2.5 rounded-full flex-shrink-0"
-                    style={{ backgroundColor: tag.color }}
-                  />
-                  <span className="truncate">{tag.name}</span>
-                </Link>
-              ))}
-            </div>
-          )}
           <div className="my-2 h-px bg-slate-800/60" />
 
           {/* Fitness */}

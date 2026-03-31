@@ -337,6 +337,25 @@ export async function getWeekTasks(): Promise<TaskWithTags[]> {
   })) as TaskWithTags[];
 }
 
+// ─── Inbox ────────────────────────────────────────────────────────────────────
+
+/** Inbox tasks: no execution_date and not completed */
+export async function getInboxTasks(): Promise<TaskWithTags[]> {
+  const supabase = await createClient();
+  const db = supabase as any;
+  const { data: tasks } = await db
+    .from("tasks")
+    .select(`*, project:projects(*), task_tags(tag:tags(*))`)
+    .is("execution_date", null)
+    .eq("is_completed", false)
+    .order("created_at", { ascending: false });
+
+  return (tasks ?? []).map((t: any) => ({
+    ...t,
+    tags: (t.task_tags ?? []).map((tt: any) => tt.tag),
+  })) as TaskWithTags[];
+}
+
 // ─── Tasks by Tag ─────────────────────────────────────────────────────────────
 
 export async function getTasksByTag(tagId: string): Promise<TaskWithTags[]> {
