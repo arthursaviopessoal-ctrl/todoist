@@ -164,7 +164,7 @@ export function AgendaView({ isConnected, initialEvents, initialTasks, initialWe
 
   function tasksForDay(day: Date): TaskWithTags[] {
     return tasks.filter((t) => {
-      if (!t.execution_date) return false;
+      if (!t.execution_date || !t.has_time) return false;
       return isSameDay(new Date(t.execution_date), day);
     });
   }

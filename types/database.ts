@@ -65,6 +65,9 @@ export interface Database {
           project_id: string | null;
           priority_level: number;
           is_completed: boolean;
+          is_recurring: boolean;
+          recurrence_parent_id: string | null;
+          has_time: boolean;
           created_at: string;
         };
         Insert: {
@@ -76,6 +79,9 @@ export interface Database {
           project_id?: string | null;
           priority_level?: number;
           is_completed?: boolean;
+          is_recurring?: boolean;
+          recurrence_parent_id?: string | null;
+          has_time?: boolean;
           created_at?: string;
         };
         Update: {
@@ -87,6 +93,9 @@ export interface Database {
           project_id?: string | null;
           priority_level?: number;
           is_completed?: boolean;
+          is_recurring?: boolean;
+          recurrence_parent_id?: string | null;
+          has_time?: boolean;
           created_at?: string;
         };
       };

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { X } from "lucide-react";
+import { X, RepeatIcon } from "lucide-react";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
@@ -14,14 +14,17 @@ interface AddTaskModalProps {
   tags: Tag[];
   onClose: () => void;
   defaultDate?: string;
+  defaultProjectId?: string;
 }
 
-export function AddTaskModal({ projects, tags, onClose, defaultDate }: AddTaskModalProps) {
+export function AddTaskModal({ projects, tags, onClose, defaultDate, defaultProjectId }: AddTaskModalProps) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [executionDate, setExecutionDate] = useState(defaultDate ?? "");
-  const [projectId, setProjectId] = useState("");
-  const [priority, setPriority] = useState("1");
+  const [execDate, setExecDate] = useState(defaultDate ?? "");
+  const [execTime, setExecTime] = useState("");
+  const [recurrence, setRecurrence] = useState<"none" | "weekly">("none");
+  const [projectId, setProjectId] = useState(defaultProjectId ?? "");
+  const [priority, setPriority] = useState("4");
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [isPending, startTransition] = useTransition();
@@ -36,14 +39,24 @@ export function AddTaskModal({ projects, tags, onClose, defaultDate }: AddTaskMo
     e.preventDefault();
     if (!title.trim()) return;
     setError("");
+
+    const hasTime = !!execDate && !!execTime;
+    const execution_date = execDate
+      ? hasTime
+        ? `${execDate}T${execTime}`
+        : execDate
+      : undefined;
+
     startTransition(async () => {
       const result = await createTask({
         title: title.trim(),
         description: description.trim() || undefined,
-        execution_date: executionDate || undefined,
+        execution_date,
+        has_time: hasTime,
         project_id: projectId || undefined,
         priority_level: Number(priority),
         tag_ids: selectedTags,
+        is_recurring: recurrence === "weekly",
       });
       if (result?.error) {
         setError(result.error);
@@ -88,14 +101,26 @@ export function AddTaskModal({ projects, tags, onClose, defaultDate }: AddTaskMo
             />
           </div>
 
+          {/* Date + Time (both optional) */}
           <div className="grid grid-cols-2 gap-3">
             <Input
-              id="execution_date"
-              type="datetime-local"
-              label="Data de execução"
-              value={executionDate}
-              onChange={(e) => setExecutionDate(e.target.value)}
+              id="exec_date"
+              type="date"
+              label="Data (opcional)"
+              value={execDate}
+              onChange={(e) => setExecDate(e.target.value)}
             />
+            <Input
+              id="exec_time"
+              type="time"
+              label="Horário (opcional)"
+              value={execTime}
+              onChange={(e) => setExecTime(e.target.value)}
+              disabled={!execDate}
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
             <Select
               id="priority"
               label="Prioridade"
@@ -107,6 +132,39 @@ export function AddTaskModal({ projects, tags, onClose, defaultDate }: AddTaskMo
               <option value="3">P3 — Média</option>
               <option value="4">P4 — Baixa</option>
             </Select>
+
+            {/* Recurrence */}
+            <div className="flex flex-col gap-1.5">
+              <label className="text-sm font-medium text-slate-300 flex items-center gap-1.5">
+                <RepeatIcon className="h-3.5 w-3.5" />
+                Repetição
+              </label>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRecurrence("none")}
+                  className={`flex-1 rounded-lg border px-3 py-2 text-xs font-medium transition-colors active:scale-[0.98] ${
+                    recurrence === "none"
+                      ? "border-emerald-600 bg-emerald-600/20 text-emerald-400"
+                      : "border-slate-700 text-slate-500 hover:border-slate-600"
+                  }`}
+                >
+                  Não repete
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRecurrence("weekly")}
+                  disabled={!execDate}
+                  className={`flex-1 rounded-lg border px-3 py-2 text-xs font-medium transition-colors active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed ${
+                    recurrence === "weekly"
+                      ? "border-emerald-600 bg-emerald-600/20 text-emerald-400"
+                      : "border-slate-700 text-slate-500 hover:border-slate-600"
+                  }`}
+                >
+                  Semanal
+                </button>
+              </div>
+            </div>
           </div>
 
           <Select
@@ -144,6 +202,13 @@ export function AddTaskModal({ projects, tags, onClose, defaultDate }: AddTaskMo
               })}
             </div>
           </div>
+
+          {recurrence === "weekly" && execDate && (
+            <p className="text-xs text-emerald-500/80 flex items-center gap-1.5">
+              <RepeatIcon className="h-3 w-3" />
+              Serão criadas 8 tarefas (hoje + próximas 7 semanas)
+            </p>
+          )}
 
           {error && (
             <p className="text-sm text-red-400">{error}</p>

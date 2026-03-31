@@ -59,13 +59,12 @@ export function TaskCard({ task, index, onComplete, onEdit }: TaskCardProps) {
               )}
 
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                {task.execution_date && (
+                {task.has_time && task.execution_date && (
                   <span className="inline-flex items-center gap-1 text-xs text-slate-500">
                     <Clock className="h-3 w-3" />
-                    {new Date(task.execution_date).toLocaleTimeString("pt-BR", {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
+                    {task.execution_date.includes("T")
+                      ? task.execution_date.split("T")[1].slice(0, 5)
+                      : ""}
                   </span>
                 )}
 

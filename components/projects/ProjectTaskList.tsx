@@ -186,6 +186,7 @@ export function ProjectTaskList({ tasks, project, allProjects, tags }: ProjectTa
           projects={allProjects}
           tags={tags}
           onClose={() => setShowModal(false)}
+          defaultProjectId={project.id}
         />
       )}
 
@@ -270,12 +271,19 @@ function TaskRow({
               }`}
             >
               <Clock className="h-3 w-3" />
-              {new Date(task.execution_date).toLocaleDateString("pt-BR", {
-                day: "numeric",
-                month: "short",
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
+              {task.has_time
+                ? (() => {
+                    const [datePart, timePart] = task.execution_date!.includes("T")
+                      ? task.execution_date!.split("T")
+                      : [task.execution_date!, ""];
+                    const d = new Date(datePart + "T12:00:00");
+                    return `${d.toLocaleDateString("pt-BR", { day: "numeric", month: "short" })} ${timePart.slice(0, 5)}`;
+                  })()
+                : (() => {
+                    const raw = task.execution_date!.slice(0, 10);
+                    const d = new Date(raw + "T12:00:00");
+                    return d.toLocaleDateString("pt-BR", { day: "numeric", month: "short" });
+                  })()}
               {isOverdue && " · atrasada"}
             </span>
           )}

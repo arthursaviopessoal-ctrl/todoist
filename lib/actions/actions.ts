@@ -132,29 +132,47 @@ export async function getTags(): Promise<Tag[]> {
 
 // ─── Tasks ────────────────────────────────────────────────────────────────────
 
+/** Adds N weeks to a date string like "YYYY-MM-DD" or "YYYY-MM-DDTHH:MM" */
+function addWeeksToDateStr(dateStr: string, weeks: number): string {
+  const hasTime = dateStr.includes("T");
+  const basePart = hasTime ? dateStr.split("T")[0] : dateStr;
+  const timePart = hasTime ? dateStr.split("T")[1] : null;
+  const [y, m, d] = basePart.split("-").map(Number);
+  const dt = new Date(y, m - 1, d + weeks * 7);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const newDate = `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+  return timePart ? `${newDate}T${timePart}` : newDate;
+}
+
 export async function createTask(formData: {
   title: string;
   description?: string;
   execution_date?: string;
+  has_time?: boolean;
   project_id?: string;
   priority_level?: number;
   tag_ids?: string[];
+  is_recurring?: boolean;
 }) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Não autorizado" };
 
   const db = supabase as any;
+  const baseInsert = {
+    title: formData.title,
+    description: formData.description ?? null,
+    execution_date: formData.execution_date ?? null,
+    project_id: formData.project_id ?? null,
+    priority_level: formData.priority_level ?? 1,
+    has_time: formData.has_time ?? false,
+    is_recurring: formData.is_recurring ?? false,
+    user_id: user.id,
+  };
+
   const { data: task, error } = await db
     .from("tasks")
-    .insert({
-      title: formData.title,
-      description: formData.description ?? null,
-      execution_date: formData.execution_date ?? null,
-      project_id: formData.project_id ?? null,
-      priority_level: formData.priority_level ?? 1,
-      user_id: user.id,
-    })
+    .insert(baseInsert)
     .select()
     .single();
 
@@ -164,6 +182,27 @@ export async function createTask(formData: {
     await db.from("task_tags").insert(
       formData.tag_ids.map((tag_id: string) => ({ task_id: task.id, tag_id }))
     );
+  }
+
+  // Create recurring instances (next 7 weeks) if applicable
+  if (formData.is_recurring && formData.execution_date) {
+    for (let week = 1; week <= 7; week++) {
+      const { data: recurringTask } = await db
+        .from("tasks")
+        .insert({
+          ...baseInsert,
+          execution_date: addWeeksToDateStr(formData.execution_date, week),
+          recurrence_parent_id: task.id,
+        })
+        .select()
+        .single();
+
+      if (recurringTask && formData.tag_ids && formData.tag_ids.length > 0) {
+        await db.from("task_tags").insert(
+          formData.tag_ids.map((tag_id: string) => ({ task_id: recurringTask.id, tag_id }))
+        );
+      }
+    }
   }
 
   revalidatePath("/dashboard", "layout");
@@ -176,6 +215,7 @@ export async function updateTask(
     title: string;
     description?: string;
     execution_date?: string;
+    has_time?: boolean;
     project_id?: string;
     priority_level?: number;
     tag_ids?: string[];
@@ -190,6 +230,7 @@ export async function updateTask(
       title: formData.title,
       description: formData.description ?? null,
       execution_date: formData.execution_date ?? null,
+      has_time: formData.has_time ?? false,
       project_id: formData.project_id ?? null,
       priority_level: formData.priority_level ?? 1,
     })

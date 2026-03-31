@@ -136,13 +136,10 @@ export function WeekView({ tasks, projects, tags }: WeekViewProps) {
                           <div className="min-w-0">
                             <p className="text-xs font-medium text-slate-200 leading-snug">{task.title}</p>
                             <div className="mt-1 flex flex-wrap gap-1">
-                              {task.execution_date && (
+                              {task.has_time && task.execution_date && task.execution_date.includes("T") && (
                                 <span className="flex items-center gap-0.5 text-xs text-slate-600">
                                   <Clock className="h-2.5 w-2.5" />
-                                  {new Date(task.execution_date).toLocaleTimeString("pt-BR", {
-                                    hour: "2-digit",
-                                    minute: "2-digit",
-                                  })}
+                                  {task.execution_date.split("T")[1].slice(0, 5)}
                                 </span>
                               )}
                               {task.tags.slice(0, 2).map((tag) => (

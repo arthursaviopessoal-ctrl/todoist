@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { X, Trash2 } from "lucide-react";
+import { X, Trash2, RepeatIcon } from "lucide-react";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
@@ -16,18 +16,25 @@ interface TaskEditModalProps {
   onClose: () => void;
 }
 
-function toLocalDatetimeValue(iso: string | null) {
-  if (!iso) return "";
-  // Convert UTC ISO to local datetime-local string
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+/** Split a stored execution_date into separate date and time parts */
+function splitExecutionDate(iso: string | null): { date: string; time: string } {
+  if (!iso) return { date: "", time: "" };
+  if (iso.includes("T")) {
+    const [datePart, timePart] = iso.split("T");
+    // timePart might be "HH:MM" or "HH:MM:SS"
+    return { date: datePart, time: timePart.slice(0, 5) };
+  }
+  // date-only stored value
+  return { date: iso.slice(0, 10), time: "" };
 }
 
 export function TaskEditModal({ task, projects, tags, onClose }: TaskEditModalProps) {
+  const { date: initDate, time: initTime } = splitExecutionDate(task.execution_date);
+
   const [title, setTitle] = useState(task.title);
   const [description, setDescription] = useState(task.description ?? "");
-  const [executionDate, setExecutionDate] = useState(toLocalDatetimeValue(task.execution_date));
+  const [execDate, setExecDate] = useState(initDate);
+  const [execTime, setExecTime] = useState(initTime);
   const [projectId, setProjectId] = useState(task.project_id ?? "");
   const [priority, setPriority] = useState(String(task.priority_level));
   const [selectedTags, setSelectedTags] = useState<string[]>(task.tags.map((t) => t.id));
@@ -46,11 +53,20 @@ export function TaskEditModal({ task, projects, tags, onClose }: TaskEditModalPr
     e.preventDefault();
     if (!title.trim()) return;
     setError("");
+
+    const hasTime = !!execDate && !!execTime;
+    const execution_date = execDate
+      ? hasTime
+        ? `${execDate}T${execTime}`
+        : execDate
+      : undefined;
+
     startTransition(async () => {
       const result = await updateTask(task.id, {
         title: title.trim(),
         description: description.trim() || undefined,
-        execution_date: executionDate || undefined,
+        execution_date,
+        has_time: hasTime,
         project_id: projectId || undefined,
         priority_level: Number(priority),
         tag_ids: selectedTags,
@@ -79,7 +95,15 @@ export function TaskEditModal({ task, projects, tags, onClose }: TaskEditModalPr
       <div className="w-full max-w-lg rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
-          <h2 className="text-base font-semibold text-slate-100">Editar tarefa</h2>
+          <div className="flex items-center gap-2">
+            <h2 className="text-base font-semibold text-slate-100">Editar tarefa</h2>
+            {task.is_recurring && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600/20 px-2 py-0.5 text-xs text-emerald-400">
+                <RepeatIcon className="h-3 w-3" />
+                Recorrente
+              </span>
+            )}
+          </div>
           <button
             onClick={onClose}
             className="rounded-lg p-1 text-slate-500 hover:bg-slate-800 hover:text-slate-300 transition-colors active:scale-[0.98]"
@@ -109,14 +133,29 @@ export function TaskEditModal({ task, projects, tags, onClose }: TaskEditModalPr
             />
           </div>
 
+          {/* Date + Time (both optional) */}
           <div className="grid grid-cols-2 gap-3">
             <Input
               id="edit-date"
-              type="datetime-local"
-              label="Data de execução"
-              value={executionDate}
-              onChange={(e) => setExecutionDate(e.target.value)}
+              type="date"
+              label="Data (opcional)"
+              value={execDate}
+              onChange={(e) => {
+                setExecDate(e.target.value);
+                if (!e.target.value) setExecTime("");
+              }}
             />
+            <Input
+              id="edit-time"
+              type="time"
+              label="Horário (opcional)"
+              value={execTime}
+              onChange={(e) => setExecTime(e.target.value)}
+              disabled={!execDate}
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
             <Select
               id="edit-priority"
               label="Prioridade"
@@ -128,21 +167,21 @@ export function TaskEditModal({ task, projects, tags, onClose }: TaskEditModalPr
               <option value="3">P3 — Média</option>
               <option value="4">P4 — Baixa</option>
             </Select>
-          </div>
 
-          <Select
-            id="edit-project"
-            label="Projeto"
-            value={projectId}
-            onChange={(e) => setProjectId(e.target.value)}
-          >
-            <option value="">Sem projeto</option>
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </Select>
+            <Select
+              id="edit-project"
+              label="Projeto"
+              value={projectId}
+              onChange={(e) => setProjectId(e.target.value)}
+            >
+              <option value="">Sem projeto</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </Select>
+          </div>
 
           <div className="flex flex-col gap-2">
             <label className="text-sm font-medium text-slate-300">Tags</label>
