@@ -3,19 +3,19 @@ import { getGoalById, getProjects, getTags } from "@/lib/actions/actions";
 import { GoalDetail } from "@/components/goals/GoalDetail";
 import { createClient } from "@/lib/supabase/server";
 
-export default async function GoalPage({ params }: { params: { id: string } }) {
+export default async function GoalPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   const supabase = await createClient();
   const db = supabase as any;
 
   const [goal, projects, tags] = await Promise.all([
-    getGoalById(params.id),
+    getGoalById(id),
     getProjects(),
     getTags(),
   ]);
 
   if (!goal) notFound();
 
-  // Fetch all user tasks for linking
   const { data: { user } } = await supabase.auth.getUser();
   const { data: taskRows } = await db
     .from("tasks")

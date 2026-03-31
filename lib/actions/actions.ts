@@ -4,7 +4,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import type { Project, Tag, TaskWithTags, Goal, GoalWithTasks } from "@/types/database";
+import type { Project, Tag, TaskWithTags, Goal, GoalWithTasks, HabitWithLogs } from "@/types/database";
 import { fetchCalendarEvents, hasGoogleConnection } from "@/lib/google-calendar";
 import type { GoogleCalendarEvent } from "@/lib/google-calendar-utils";
 
@@ -627,5 +627,91 @@ export async function unlinkTaskFromGoal(goalId: string, taskId: string) {
   const db = supabase as any;
   await db.from("goal_tasks").delete().eq("goal_id", goalId).eq("task_id", taskId);
   revalidatePath(`/metas/${goalId}`);
+  return { success: true };
+}
+
+// ─── Habits ───────────────────────────────────────────────────────────────────
+
+export async function getHabits(): Promise<HabitWithLogs[]> {
+  const supabase = await createClient();
+  const db = supabase as any;
+
+  // Fetch last 28 days of logs
+  const since = new Date();
+  since.setDate(since.getDate() - 27);
+  const sinceStr = since.toISOString().slice(0, 10);
+
+  const { data: habits } = await db
+    .from("habits")
+    .select(`*, habit_logs(*)`)
+    .gte("habit_logs.logged_date", sinceStr)
+    .order("created_at", { ascending: true });
+
+  return (habits ?? []).map((h: any) => ({
+    ...h,
+    logs: h.habit_logs ?? [],
+  })) as HabitWithLogs[];
+}
+
+export async function createHabit(formData: {
+  title: string;
+  target_days_per_week: number;
+}) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "Não autorizado" };
+
+  const db = supabase as any;
+  const { data, error } = await db
+    .from("habits")
+    .insert({
+      title: formData.title,
+      target_days_per_week: formData.target_days_per_week,
+      user_id: user.id,
+    })
+    .select()
+    .single();
+
+  if (error) return { error: error.message };
+  revalidatePath("/habitos");
+  return { data };
+}
+
+export async function updateHabit(id: string, formData: {
+  title: string;
+  target_days_per_week: number;
+}) {
+  const supabase = await createClient();
+  const db = supabase as any;
+  const { error } = await db
+    .from("habits")
+    .update({ title: formData.title, target_days_per_week: formData.target_days_per_week })
+    .eq("id", id);
+  if (error) return { error: error.message };
+  revalidatePath("/habitos");
+  return { success: true };
+}
+
+export async function deleteHabit(id: string) {
+  const supabase = await createClient();
+  const db = supabase as any;
+  await db.from("habits").delete().eq("id", id);
+  revalidatePath("/habitos");
+  return { success: true };
+}
+
+export async function logHabit(habitId: string, date: string) {
+  const supabase = await createClient();
+  const db = supabase as any;
+  await db.from("habit_logs").upsert({ habit_id: habitId, logged_date: date });
+  revalidatePath("/habitos");
+  return { success: true };
+}
+
+export async function unlogHabit(habitId: string, date: string) {
+  const supabase = await createClient();
+  const db = supabase as any;
+  await db.from("habit_logs").delete().eq("habit_id", habitId).eq("logged_date", date);
+  revalidatePath("/habitos");
   return { success: true };
 }

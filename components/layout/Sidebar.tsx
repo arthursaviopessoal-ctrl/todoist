@@ -16,6 +16,7 @@ import {
   Salad,
   Inbox,
   Target,
+  Repeat2,
 } from "lucide-react";
 import { useState, useTransition, useEffect } from "react";
 import { DragDropContext, Droppable, Draggable, type DropResult } from "@hello-pangea/dnd";
@@ -31,6 +32,7 @@ const navItems = [
   { href: "/dashboard", icon: LayoutDashboard, label: "Hoje" },
   { href: "/inbox", icon: Inbox, label: "Caixa de entrada" },
   { href: "/metas", icon: Target, label: "Metas" },
+  { href: "/habitos", icon: Repeat2, label: "Hábitos" },
   { href: "/week", icon: CalendarDays, label: "Esta semana" },
   { href: "/agenda", icon: CalendarDays, label: "Agenda" },
   { href: "/analytics", icon: BarChart2, label: "Análises" },

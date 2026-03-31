@@ -162,6 +162,46 @@ export interface Database {
           task_id?: string;
         };
       };
+      habits: {
+        Row: {
+          id: string;
+          user_id: string;
+          title: string;
+          target_days_per_week: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          title: string;
+          target_days_per_week?: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          title?: string;
+          target_days_per_week?: number;
+          created_at?: string;
+        };
+      };
+      habit_logs: {
+        Row: {
+          id: string;
+          habit_id: string;
+          logged_date: string;
+        };
+        Insert: {
+          id?: string;
+          habit_id: string;
+          logged_date: string;
+        };
+        Update: {
+          id?: string;
+          habit_id?: string;
+          logged_date?: string;
+        };
+      };
     };
     Views: Record<string, never>;
     Functions: Record<string, never>;
@@ -186,4 +226,11 @@ export type TaskWithTags = Task & {
 
 export type GoalWithTasks = Goal & {
   tasks: TaskWithTags[];
+};
+
+export type Habit = Database["public"]["Tables"]["habits"]["Row"];
+export type HabitLog = Database["public"]["Tables"]["habit_logs"]["Row"];
+
+export type HabitWithLogs = Habit & {
+  logs: HabitLog[];
 };
