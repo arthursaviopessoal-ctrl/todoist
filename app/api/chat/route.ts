@@ -105,30 +105,30 @@ function buildSystemPrompt(ctx: Awaited<ReturnType<typeof getUserContext>>) {
 Hoje é ${today} (fuso horário: America/Sao_Paulo).
 
 ## Tarefas de hoje (${todayTasks.length})
-${todayTasks.length === 0 ? "Nenhuma tarefa para hoje." : todayTasks.map(t =>
+${todayTasks.length === 0 ? "Nenhuma tarefa para hoje." : todayTasks.map((t: any) =>
   `- [P${t.priority_level}] ${t.title}${t.has_time ? ` às ${t.execution_date?.split("T")[1]?.slice(0,5)}` : ""}${t.project ? ` (${t.project})` : ""}${t.energy_level ? ` [${t.energy_level} energia]` : ""}`
 ).join("\n")}
 
 ## Tarefas desta semana (${weekTasks.length})
-${weekTasks.length === 0 ? "Nenhuma tarefa esta semana." : weekTasks.map(t =>
+${weekTasks.length === 0 ? "Nenhuma tarefa esta semana." : weekTasks.map((t: any) =>
   `- [${t.execution_date?.slice(0,10)}] [P${t.priority_level}] ${t.title}${t.project ? ` (${t.project})` : ""}`
 ).join("\n")}
 
 ## Backlog sem data (${backlog.length} tarefas)
-${backlog.slice(0, 20).map(t => `- [P${t.priority_level}] ${t.title}${t.project ? ` (${t.project})` : ""}`).join("\n")}${backlog.length > 20 ? `\n... e mais ${backlog.length - 20} tarefas.` : ""}
+${backlog.slice(0, 20).map((t: any) => `- [P${t.priority_level}] ${t.title}${t.project ? ` (${t.project})` : ""}`).join("\n")}${backlog.length > 20 ? `\n... e mais ${backlog.length - 20} tarefas.` : ""}
 
 ## Metas ativas (${goals.length})
-${goals.length === 0 ? "Nenhuma meta ativa." : goals.map(g =>
+${goals.length === 0 ? "Nenhuma meta ativa." : goals.map((g: any) =>
   `- ${g.is_priority ? "🔥 " : ""}${g.title} — progresso: ${g.tasks_done}/${g.tasks_total} tarefas${g.deadline ? ` (prazo: ${g.deadline})` : ""}`
 ).join("\n")}
 
 ## Hábitos desta semana
-${habits.length === 0 ? "Nenhum hábito cadastrado." : habits.map(h =>
+${habits.length === 0 ? "Nenhum hábito cadastrado." : habits.map((h: any) =>
   `- ${h.title}: ${h.done_this_week}/${h.target_days_per_week}x feitos${h.done_today ? " ✓ feito hoje" : " (não feito hoje)"}`
 ).join("\n")}
 
 ## Projetos disponíveis
-${projects.map(p => `- ${p.name} (id: ${p.id})`).join("\n")}
+${projects.map((p: any) => `- ${p.name} (id: ${p.id})`).join("\n")}
 
 ## Instruções
 - Responda sempre em português do Brasil
