@@ -636,14 +636,13 @@ export async function getHabits(): Promise<HabitWithLogs[]> {
   const supabase = await createClient();
   const db = supabase as any;
 
-  // Fetch from start of current month (Brazil) so monthly count is accurate
-  const monthStart = brazilDateStr().slice(0, 7) + "-01";
-  const sinceStr = monthStart;
+  // Fetch all logs for the current year so weekly grid and monthly counts are always accurate
+  const yearStart = brazilDateStr().slice(0, 4) + "-01-01";
 
   const { data: habits } = await db
     .from("habits")
     .select(`*, habit_logs(*)`)
-    .gte("habit_logs.logged_date", sinceStr)
+    .gte("habit_logs.logged_date", yearStart)
     .order("created_at", { ascending: true });
 
   return (habits ?? []).map((h: any) => ({

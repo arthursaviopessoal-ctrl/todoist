@@ -8,11 +8,10 @@ import {
   Target,
   Repeat2,
   Flag,
-  Sparkles,
-  Send,
   ArrowRight,
 } from "lucide-react";
 import type { TaskWithTags, GoalWithTasks, HabitWithLogs } from "@/types/database";
+import { ChatPanel } from "@/components/home/ChatPanel";
 
 interface HomeViewProps {
   todayTasks: TaskWithTags[];
@@ -270,59 +269,9 @@ export function HomeView({ todayTasks, goals, habits, userName }: HomeViewProps)
           )}
         </div>
 
-        {/* RIGHT — Chat placeholder */}
+        {/* RIGHT — Chat */}
         <div className="hidden lg:flex w-96 flex-shrink-0 flex-col border-l border-zinc-800">
-          {/* Chat header */}
-          <div className="flex items-center gap-2 px-5 py-4 border-b border-zinc-800">
-            <div className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-600/20">
-              <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-zinc-100">Assistente IA</p>
-              <p className="text-[10px] text-zinc-500">Em breve</p>
-            </div>
-          </div>
-
-          {/* Messages area */}
-          <div className="flex-1 flex flex-col items-center justify-center gap-3 px-6 text-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-zinc-900 border border-zinc-800">
-              <Sparkles className="h-6 w-6 text-emerald-400" />
-            </div>
-            <div>
-              <p className="text-sm font-medium text-zinc-300">Chat com IA em breve</p>
-              <p className="text-xs text-zinc-600 mt-1 leading-relaxed">
-                Aqui você poderá conversar com uma IA que tem acesso às suas tarefas, metas e hábitos — e pode criar e ajustar tudo por você.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2 justify-center mt-2">
-              {[
-                "Como está minha semana?",
-                "Me ajuda a planejar amanhã",
-                "Quais tarefas são urgentes?",
-              ].map((s) => (
-                <span
-                  key={s}
-                  className="rounded-full border border-zinc-800 bg-zinc-900 px-3 py-1 text-xs text-zinc-500"
-                >
-                  {s}
-                </span>
-              ))}
-            </div>
-          </div>
-
-          {/* Input area */}
-          <div className="px-4 pb-4 pt-2 border-t border-zinc-800">
-            <div className="flex items-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2.5 opacity-50 cursor-not-allowed">
-              <input
-                disabled
-                placeholder="Em breve..."
-                className="flex-1 bg-transparent text-sm text-zinc-400 placeholder-zinc-600 outline-none cursor-not-allowed"
-              />
-              <button disabled className="text-zinc-600">
-                <Send className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
+          <ChatPanel />
         </div>
       </div>
     </div>
