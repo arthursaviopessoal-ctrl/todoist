@@ -23,6 +23,7 @@ import { useState, useTransition, useEffect } from "react";
 import { DragDropContext, Droppable, Draggable, type DropResult } from "@hello-pangea/dnd";
 import type { Project, Tag as TagType } from "@/types/database";
 import { signOut, createProject } from "@/lib/actions/actions";
+import { AddTaskModal } from "@/components/tasks/AddTaskModal";
 
 interface SidebarProps {
   projects: Project[];
@@ -73,6 +74,7 @@ export function Sidebar({ projects, tags, onMobileClose }: SidebarProps) {
   const [projectError, setProjectError] = useState("");
   const [isPending, startTransition] = useTransition();
   const [orderedProjects, setOrderedProjects] = useState<Project[]>(projects);
+  const [showAddTask, setShowAddTask] = useState(false);
 
   // Apply stored order once on client mount
   useEffect(() => {
@@ -123,6 +125,15 @@ export function Sidebar({ projects, tags, onMobileClose }: SidebarProps) {
             </button>
           )}
         </div>
+
+        {/* Nova Tarefa */}
+        <button
+          onClick={() => setShowAddTask(true)}
+          className="mb-3 flex w-full items-center gap-2.5 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-500 transition-colors active:scale-[0.98]"
+        >
+          <Plus className="h-4 w-4 flex-shrink-0" />
+          Nova Tarefa
+        </button>
 
         {/* Main Nav */}
         <nav className="flex flex-col gap-0.5">
@@ -269,6 +280,14 @@ export function Sidebar({ projects, tags, onMobileClose }: SidebarProps) {
           </button>
         </form>
       </aside>
+
+      {showAddTask && (
+        <AddTaskModal
+          projects={projects}
+          tags={tags}
+          onClose={() => setShowAddTask(false)}
+        />
+      )}
 
       {/* New Project Modal */}
       {showNewProject && (

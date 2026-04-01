@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, Menu } from "lucide-react";
-import { AddTaskModal } from "@/components/tasks/AddTaskModal";
+import { Menu } from "lucide-react";
 import { Sidebar } from "@/components/layout/Sidebar";
 import type { Project, Tag } from "@/types/database";
 
@@ -13,7 +12,6 @@ interface ClientShellProps {
 }
 
 export function ClientShell({ children, projects, tags }: ClientShellProps) {
-  const [showModal, setShowModal] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   return (
@@ -60,22 +58,6 @@ export function ClientShell({ children, projects, tags }: ClientShellProps) {
 
         <main className="flex-1 overflow-y-auto">{children}</main>
 
-        {/* Floating "+" button */}
-        <button
-          onClick={() => setShowModal(true)}
-          title="Nova tarefa"
-          className="fixed bottom-6 right-6 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg shadow-emerald-900/50 hover:bg-emerald-500 transition-all active:scale-[0.95] hover:shadow-xl hover:shadow-emerald-900/60"
-        >
-          <Plus className="h-6 w-6" strokeWidth={2.5} />
-        </button>
-
-        {showModal && (
-          <AddTaskModal
-            projects={projects}
-            tags={tags}
-            onClose={() => setShowModal(false)}
-          />
-        )}
       </div>
     </>
   );
