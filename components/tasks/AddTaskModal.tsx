@@ -22,7 +22,7 @@ export function AddTaskModal({ projects, tags, onClose, defaultDate, defaultProj
   const [description, setDescription] = useState("");
   const [execDate, setExecDate] = useState(defaultDate ?? "");
   const [execTime, setExecTime] = useState("");
-  const [recurrence, setRecurrence] = useState<"none" | "weekly">("none");
+  const [recurrence, setRecurrence] = useState<"none" | "weekly" | "monthly">("none");
   const [energyLevel, setEnergyLevel] = useState<"high" | "medium" | "low" | null>(null);
   const [projectId, setProjectId] = useState(defaultProjectId ?? "");
   const [priority, setPriority] = useState("4");
@@ -57,7 +57,8 @@ export function AddTaskModal({ projects, tags, onClose, defaultDate, defaultProj
         project_id: projectId || undefined,
         priority_level: Number(priority),
         tag_ids: selectedTags,
-        is_recurring: recurrence === "weekly",
+        is_recurring: recurrence !== "none",
+        recurrence_type: recurrence !== "none" ? recurrence : undefined,
         energy_level: energyLevel,
       });
       if (result?.error) {
@@ -141,30 +142,22 @@ export function AddTaskModal({ projects, tags, onClose, defaultDate, defaultProj
                 <RepeatIcon className="h-3.5 w-3.5" />
                 Repetição
               </label>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setRecurrence("none")}
-                  className={`flex-1 rounded-lg border px-3 py-2 text-xs font-medium transition-colors active:scale-[0.98] ${
-                    recurrence === "none"
-                      ? "border-emerald-600 bg-emerald-600/20 text-emerald-400"
-                      : "border-zinc-700 text-zinc-500 hover:border-zinc-600"
-                  }`}
-                >
-                  Não repete
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRecurrence("weekly")}
-                  disabled={!execDate}
-                  className={`flex-1 rounded-lg border px-3 py-2 text-xs font-medium transition-colors active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed ${
-                    recurrence === "weekly"
-                      ? "border-emerald-600 bg-emerald-600/20 text-emerald-400"
-                      : "border-zinc-700 text-zinc-500 hover:border-zinc-600"
-                  }`}
-                >
-                  Semanal
-                </button>
+              <div className="flex gap-1.5">
+                {(["none", "weekly", "monthly"] as const).map((opt) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => setRecurrence(opt)}
+                    disabled={opt !== "none" && !execDate}
+                    className={`flex-1 rounded-lg border px-2 py-2 text-xs font-medium transition-colors active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed ${
+                      recurrence === opt
+                        ? "border-emerald-600 bg-emerald-600/20 text-emerald-400"
+                        : "border-zinc-700 text-zinc-500 hover:border-zinc-600"
+                    }`}
+                  >
+                    {opt === "none" ? "Não repete" : opt === "weekly" ? "Semanal" : "Mensal"}
+                  </button>
+                ))}
               </div>
             </div>
           </div>
@@ -232,10 +225,12 @@ export function AddTaskModal({ projects, tags, onClose, defaultDate, defaultProj
             </div>
           </div>
 
-          {recurrence === "weekly" && execDate && (
+          {recurrence !== "none" && execDate && (
             <p className="text-xs text-emerald-500/80 flex items-center gap-1.5">
               <RepeatIcon className="h-3 w-3" />
-              Serão criadas 8 tarefas (hoje + próximas 7 semanas)
+              {recurrence === "weekly"
+                ? "Serão criadas 8 tarefas (hoje + próximas 7 semanas)"
+                : "Serão criadas 12 tarefas (hoje + próximos 11 meses)"}
             </p>
           )}
 

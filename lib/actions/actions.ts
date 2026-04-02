@@ -155,6 +155,17 @@ function addWeeksToDateStr(dateStr: string, weeks: number): string {
   return timePart ? `${newDate}T${timePart}` : newDate;
 }
 
+function addMonthsToDateStr(dateStr: string, months: number): string {
+  const hasTime = dateStr.includes("T");
+  const basePart = hasTime ? dateStr.split("T")[0] : dateStr;
+  const timePart = hasTime ? dateStr.split("T")[1] : null;
+  const [y, m, d] = basePart.split("-").map(Number);
+  const dt = new Date(y, m - 1 + months, d);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const newDate = `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+  return timePart ? `${newDate}T${timePart}` : newDate;
+}
+
 export async function createTask(formData: {
   title: string;
   description?: string;
@@ -164,6 +175,7 @@ export async function createTask(formData: {
   priority_level?: number;
   tag_ids?: string[];
   is_recurring?: boolean;
+  recurrence_type?: "weekly" | "monthly";
   energy_level?: "high" | "medium" | "low" | null;
 }) {
   const supabase = await createClient();
@@ -198,14 +210,21 @@ export async function createTask(formData: {
     );
   }
 
-  // Create recurring instances (next 7 weeks) if applicable
+  // Create recurring instances
   if (formData.is_recurring && formData.execution_date) {
-    for (let week = 1; week <= 7; week++) {
+    const isMonthly = formData.recurrence_type === "monthly";
+    const count = isMonthly ? 11 : 7; // 12 months or 8 weeks total
+
+    for (let i = 1; i <= count; i++) {
+      const nextDate = isMonthly
+        ? addMonthsToDateStr(formData.execution_date, i)
+        : addWeeksToDateStr(formData.execution_date, i);
+
       const { data: recurringTask } = await db
         .from("tasks")
         .insert({
           ...baseInsert,
-          execution_date: addWeeksToDateStr(formData.execution_date, week),
+          execution_date: nextDate,
           recurrence_parent_id: task.id,
         })
         .select()
