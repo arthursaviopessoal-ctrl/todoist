@@ -36,11 +36,11 @@ const navItems = [
   { href: "/home", icon: Home, label: "Home" },
   { href: "/dashboard", icon: LayoutDashboard, label: "Hoje" },
   { href: "/inbox", icon: Inbox, label: "Caixa de entrada" },
-  { href: "/metas", icon: Target, label: "Metas" },
-  { href: "/habitos", icon: Repeat2, label: "Hábitos" },
-  { href: "/listas", icon: List, label: "Listas" },
   { href: "/week", icon: CalendarDays, label: "Esta semana" },
   { href: "/agenda", icon: CalendarDays, label: "Agenda" },
+  { href: "/habitos", icon: Repeat2, label: "Hábitos" },
+  { href: "/metas", icon: Target, label: "Metas" },
+  { href: "/listas", icon: List, label: "Listas" },
   { href: "/analytics", icon: BarChart2, label: "Análises" },
 ];
 

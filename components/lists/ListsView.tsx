@@ -5,7 +5,7 @@ import { Plus, Trash2, X, Pencil, Check } from "lucide-react";
 import type { ListWithItems, ListItem } from "@/types/database";
 import {
   createList, updateList, deleteList,
-  addListItem, toggleListItem, deleteListItem,
+  addListItem, toggleListItem, deleteListItem, updateListItem,
 } from "@/lib/actions/actions";
 import { useRouter } from "next/navigation";
 
@@ -202,6 +202,13 @@ function ListDetail({
     });
   }
 
+  function handleEditItem(id: string, text: string) {
+    startTransition(async () => {
+      await updateListItem(id, text);
+      router.refresh();
+    });
+  }
+
   function handleDeleteList() {
     if (!confirmDelete) { setConfirmDelete(true); return; }
     startTransition(async () => {
@@ -287,7 +294,7 @@ function ListDetail({
         {pending.length > 0 && (
           <div className="flex flex-col">
             {pending.map((item) => (
-              <ItemRow key={item.id} item={item} onToggle={handleToggle} onDelete={handleDeleteItem} />
+              <ItemRow key={item.id} item={item} onToggle={handleToggle} onDelete={handleDeleteItem} onEdit={handleEditItem} />
             ))}
           </div>
         )}
@@ -299,7 +306,7 @@ function ListDetail({
             <p className="text-xs text-zinc-600 mb-2">{done.length} concluído{done.length !== 1 ? "s" : ""}</p>
             <div className="flex flex-col">
               {done.map((item) => (
-                <ItemRow key={item.id} item={item} onToggle={handleToggle} onDelete={handleDeleteItem} />
+                <ItemRow key={item.id} item={item} onToggle={handleToggle} onDelete={handleDeleteItem} onEdit={handleEditItem} />
               ))}
             </div>
           </div>
@@ -319,11 +326,30 @@ function ItemRow({
   item,
   onToggle,
   onDelete,
+  onEdit,
 }: {
   item: ListItem;
   onToggle: (item: ListItem) => void;
   onDelete: (id: string) => void;
+  onEdit: (id: string, text: string) => void;
 }) {
+  const [editing, setEditing] = useState(false);
+  const [editText, setEditText] = useState(item.text);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (editing) inputRef.current?.focus();
+  }, [editing]);
+
+  function handleSave() {
+    if (editText.trim() && editText.trim() !== item.text) {
+      onEdit(item.id, editText.trim());
+    } else {
+      setEditText(item.text);
+    }
+    setEditing(false);
+  }
+
   return (
     <div className="group flex items-center gap-3 py-1.5">
       <button
@@ -336,13 +362,31 @@ function ItemRow({
       >
         {item.is_checked && <Check className="h-2.5 w-2.5 text-white" strokeWidth={3} />}
       </button>
-      <span
-        className={`flex-1 text-sm leading-relaxed transition-colors ${
-          item.is_checked ? "line-through text-zinc-600" : "text-zinc-300"
-        }`}
-      >
-        {item.text}
-      </span>
+
+      {editing ? (
+        <input
+          ref={inputRef}
+          value={editText}
+          onChange={(e) => setEditText(e.target.value)}
+          onBlur={handleSave}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") handleSave();
+            if (e.key === "Escape") { setEditText(item.text); setEditing(false); }
+          }}
+          className="flex-1 bg-transparent text-sm text-zinc-200 outline-none border-b border-zinc-600 focus:border-emerald-500 transition-colors pb-0.5"
+        />
+      ) : (
+        <span
+          onDoubleClick={() => !item.is_checked && setEditing(true)}
+          className={`flex-1 text-sm leading-relaxed transition-colors select-none ${
+            item.is_checked ? "line-through text-zinc-600" : "text-zinc-300 cursor-text"
+          }`}
+          title={item.is_checked ? "" : "Clique duplo para editar"}
+        >
+          {item.text}
+        </span>
+      )}
+
       <button
         onClick={() => onDelete(item.id)}
         className="opacity-0 group-hover:opacity-100 flex-shrink-0 p-1 rounded text-zinc-700 hover:text-red-400 transition-all"

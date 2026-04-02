@@ -808,6 +808,14 @@ export async function toggleListItem(id: string, is_checked: boolean) {
   return { success: true };
 }
 
+export async function updateListItem(id: string, text: string) {
+  const supabase = await createClient();
+  const db = supabase as any;
+  await db.from("list_items").update({ text }).eq("id", id);
+  revalidatePath("/listas");
+  return { success: true };
+}
+
 export async function deleteListItem(id: string) {
   const supabase = await createClient();
   const db = supabase as any;
