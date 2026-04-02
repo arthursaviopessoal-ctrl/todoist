@@ -218,9 +218,9 @@ export function GoalDetail({ goal, allTasks, projects, tags }: GoalDetailProps) 
           </div>
         </div>
 
-        {/* Tasks section */}
+        {/* Tasks section — Kanban por prioridade */}
         <section>
-          <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center justify-between mb-4">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
               Tarefas ({optimisticTasks.length})
             </h3>
@@ -247,40 +247,12 @@ export function GoalDetail({ goal, allTasks, projects, tags }: GoalDetailProps) 
               <p className="text-sm text-zinc-600">Nenhuma tarefa vinculada ainda.</p>
             </div>
           ) : (
-            <div className="flex flex-col gap-6">
-              {pending.length > 0 && (
-                <div>
-                  <p className="text-xs text-zinc-600 mb-2">A fazer ({pending.length})</p>
-                  <div className="flex flex-col gap-1.5">
-                    {pending.map((task) => (
-                      <GoalTaskRow
-                        key={task.id}
-                        task={task}
-                        onToggle={handleToggle}
-                        onEdit={setEditingTask}
-                        onUnlink={handleUnlink}
-                      />
-                    ))}
-                  </div>
-                </div>
-              )}
-              {done.length > 0 && (
-                <div className="opacity-50">
-                  <p className="text-xs text-zinc-600 mb-2">Concluídas ({done.length})</p>
-                  <div className="flex flex-col gap-1.5">
-                    {done.map((task) => (
-                      <GoalTaskRow
-                        key={task.id}
-                        task={task}
-                        onToggle={handleToggle}
-                        onEdit={setEditingTask}
-                        onUnlink={handleUnlink}
-                      />
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
+            <GoalKanban
+              tasks={optimisticTasks}
+              onToggle={handleToggle}
+              onEdit={setEditingTask}
+              onUnlink={handleUnlink}
+            />
           )}
         </section>
       </div>
@@ -319,6 +291,72 @@ export function GoalDetail({ goal, allTasks, projects, tags }: GoalDetailProps) 
           onClose={() => setShowEditGoal(false)}
         />
       )}
+    </div>
+  );
+}
+
+const PRIORITY_COLUMNS = [
+  { level: 1, label: "P1 · Urgente", color: "#ef4444", bg: "bg-red-500/10", border: "border-red-500/20" },
+  { level: 2, label: "P2 · Alta", color: "#f59e0b", bg: "bg-amber-500/10", border: "border-amber-500/20" },
+  { level: 3, label: "P3 · Normal", color: "#3b82f6", bg: "bg-blue-500/10", border: "border-blue-500/20" },
+  { level: 4, label: "P4 · Baixa", color: "#6b7280", bg: "bg-zinc-500/10", border: "border-zinc-500/20" },
+];
+
+function GoalKanban({
+  tasks, onToggle, onEdit, onUnlink,
+}: {
+  tasks: TaskWithTags[];
+  onToggle: (t: TaskWithTags) => void;
+  onEdit: (t: TaskWithTags) => void;
+  onUnlink: (id: string) => void;
+}) {
+  return (
+    <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+      {PRIORITY_COLUMNS.map((col) => {
+        const colTasks = tasks.filter((t) => t.priority_level === col.level);
+        const colPending = colTasks.filter((t) => !t.is_completed);
+        const colDone = colTasks.filter((t) => t.is_completed);
+
+        return (
+          <div key={col.level} className="flex flex-col gap-2 min-w-0">
+            {/* Column header */}
+            <div className={`flex items-center justify-between rounded-lg border px-3 py-2 ${col.bg} ${col.border}`}>
+              <span className="text-xs font-semibold" style={{ color: col.color }}>
+                {col.label}
+              </span>
+              <span className="text-xs text-zinc-500 font-medium">{colTasks.length}</span>
+            </div>
+
+            {/* Cards */}
+            <div className="flex flex-col gap-1.5">
+              {colPending.map((task) => (
+                <GoalTaskRow
+                  key={task.id}
+                  task={task}
+                  onToggle={onToggle}
+                  onEdit={onEdit}
+                  onUnlink={onUnlink}
+                />
+              ))}
+              {colDone.map((task) => (
+                <div key={task.id} className="opacity-40">
+                  <GoalTaskRow
+                    task={task}
+                    onToggle={onToggle}
+                    onEdit={onEdit}
+                    onUnlink={onUnlink}
+                  />
+                </div>
+              ))}
+              {colTasks.length === 0 && (
+                <div className="rounded-lg border border-dashed border-zinc-800 px-3 py-4 text-center">
+                  <p className="text-xs text-zinc-700">Nenhuma</p>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
