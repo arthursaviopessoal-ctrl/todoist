@@ -202,6 +202,49 @@ export interface Database {
           logged_date?: string;
         };
       };
+      lists: {
+        Row: {
+          id: string;
+          user_id: string;
+          name: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string;
+          name: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          name?: string;
+          created_at?: string;
+        };
+      };
+      list_items: {
+        Row: {
+          id: string;
+          list_id: string;
+          text: string;
+          is_checked: boolean;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          list_id: string;
+          text: string;
+          is_checked?: boolean;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          list_id?: string;
+          text?: string;
+          is_checked?: boolean;
+          created_at?: string;
+        };
+      };
     };
     Views: Record<string, never>;
     Functions: Record<string, never>;
@@ -233,4 +276,11 @@ export type HabitLog = Database["public"]["Tables"]["habit_logs"]["Row"];
 
 export type HabitWithLogs = Habit & {
   logs: HabitLog[];
+};
+
+export type List = Database["public"]["Tables"]["lists"]["Row"];
+export type ListItem = Database["public"]["Tables"]["list_items"]["Row"];
+
+export type ListWithItems = List & {
+  items: ListItem[];
 };

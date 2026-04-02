@@ -4,7 +4,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import type { Project, Tag, TaskWithTags, Goal, GoalWithTasks, HabitWithLogs } from "@/types/database";
+import type { Project, Tag, TaskWithTags, Goal, GoalWithTasks, HabitWithLogs, ListWithItems } from "@/types/database";
 import { fetchCalendarEvents, hasGoogleConnection } from "@/lib/google-calendar";
 import type { GoogleCalendarEvent } from "@/lib/google-calendar-utils";
 
@@ -743,5 +743,75 @@ export async function unlogHabit(habitId: string, date: string) {
   const db = supabase as any;
   await db.from("habit_logs").delete().eq("habit_id", habitId).eq("logged_date", date);
   revalidatePath("/habitos");
+  return { success: true };
+}
+
+// ─── Lists ────────────────────────────────────────────────────────────────────
+
+export async function getLists(): Promise<ListWithItems[]> {
+  const supabase = await createClient();
+  const db = supabase as any;
+  const { data } = await db
+    .from("lists")
+    .select("*, list_items(*)")
+    .order("created_at", { ascending: true })
+    .order("created_at", { ascending: true, referencedTable: "list_items" });
+  return (data ?? []).map((l: any) => ({ ...l, items: l.list_items ?? [] })) as ListWithItems[];
+}
+
+export async function createList(name: string) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "Não autorizado" };
+  const db = supabase as any;
+  const { data, error } = await db.from("lists").insert({ name, user_id: user.id }).select().single();
+  if (error) return { error: error.message };
+  revalidatePath("/listas");
+  return { data };
+}
+
+export async function updateList(id: string, name: string) {
+  const supabase = await createClient();
+  const db = supabase as any;
+  const { error } = await db.from("lists").update({ name }).eq("id", id);
+  if (error) return { error: error.message };
+  revalidatePath("/listas");
+  return { success: true };
+}
+
+export async function deleteList(id: string) {
+  const supabase = await createClient();
+  const db = supabase as any;
+  await db.from("lists").delete().eq("id", id);
+  revalidatePath("/listas");
+  return { success: true };
+}
+
+export async function addListItem(listId: string, text: string) {
+  const supabase = await createClient();
+  const db = supabase as any;
+  const { data, error } = await db
+    .from("list_items")
+    .insert({ list_id: listId, text })
+    .select()
+    .single();
+  if (error) return { error: error.message };
+  revalidatePath("/listas");
+  return { data };
+}
+
+export async function toggleListItem(id: string, is_checked: boolean) {
+  const supabase = await createClient();
+  const db = supabase as any;
+  await db.from("list_items").update({ is_checked }).eq("id", id);
+  revalidatePath("/listas");
+  return { success: true };
+}
+
+export async function deleteListItem(id: string) {
+  const supabase = await createClient();
+  const db = supabase as any;
+  await db.from("list_items").delete().eq("id", id);
+  revalidatePath("/listas");
   return { success: true };
 }
