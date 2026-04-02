@@ -222,7 +222,9 @@ function TaskRow({
   const isOverdue =
     !task.is_completed &&
     task.execution_date &&
-    new Date(task.execution_date) < now;
+    (task.has_time
+      ? new Date(task.execution_date) < now
+      : task.execution_date.slice(0, 10) < now.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }));
 
   const priorityColor = priorityColors[task.priority_level] ?? "#6b7280";
 
