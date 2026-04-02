@@ -132,6 +132,17 @@ export async function getTags(): Promise<Tag[]> {
 
 // ─── Tasks ────────────────────────────────────────────────────────────────────
 
+/**
+ * Normalizes execution_date before saving.
+ * If has_time is false, strips the time part so the value is always "YYYY-MM-DD".
+ * This prevents tasks without a time showing up as overdue or polluting the agenda.
+ */
+function normalizeExecutionDate(date: string | undefined, hasTime: boolean): string | undefined {
+  if (!date) return undefined;
+  if (!hasTime) return date.slice(0, 10); // strip any T00:00 that may have crept in
+  return date;
+}
+
 /** Adds N weeks to a date string like "YYYY-MM-DD" or "YYYY-MM-DDTHH:MM" */
 function addWeeksToDateStr(dateStr: string, weeks: number): string {
   const hasTime = dateStr.includes("T");
@@ -160,13 +171,14 @@ export async function createTask(formData: {
   if (!user) return { error: "Não autorizado" };
 
   const db = supabase as any;
+  const hasTime = formData.has_time ?? false;
   const baseInsert = {
     title: formData.title,
     description: formData.description ?? null,
-    execution_date: formData.execution_date ?? null,
+    execution_date: normalizeExecutionDate(formData.execution_date, hasTime) ?? null,
     project_id: formData.project_id ?? null,
     priority_level: formData.priority_level ?? 1,
-    has_time: formData.has_time ?? false,
+    has_time: hasTime,
     is_recurring: formData.is_recurring ?? false,
     energy_level: formData.energy_level ?? null,
     user_id: user.id,
@@ -227,13 +239,14 @@ export async function updateTask(
   const supabase = await createClient();
   const db = supabase as any;
 
+  const hasTime = formData.has_time ?? false;
   const { error } = await db
     .from("tasks")
     .update({
       title: formData.title,
       description: formData.description ?? null,
-      execution_date: formData.execution_date ?? null,
-      has_time: formData.has_time ?? false,
+      execution_date: normalizeExecutionDate(formData.execution_date, hasTime) ?? null,
+      has_time: hasTime,
       project_id: formData.project_id ?? null,
       priority_level: formData.priority_level ?? 1,
       energy_level: formData.energy_level ?? null,
