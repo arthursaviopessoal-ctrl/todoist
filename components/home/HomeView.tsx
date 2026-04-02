@@ -270,7 +270,7 @@ export function HomeView({ todayTasks, goals, habits, userName }: HomeViewProps)
         </div>
 
         {/* RIGHT — Chat */}
-        <div className="hidden lg:flex w-96 flex-shrink-0 flex-col border-l border-zinc-800">
+        <div className="hidden lg:flex w-1/2 flex-shrink-0 flex-col border-l border-zinc-800 min-w-0">
           <ChatPanel />
         </div>
       </div>

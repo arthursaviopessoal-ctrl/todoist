@@ -12,19 +12,13 @@ async function getUserContext(userId: string) {
   const db = supabase as any;
 
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-  const weekStart = (() => {
-    const [y, m, d] = today.split("-").map(Number);
-    const base = new Date(y, m - 1, d);
-    const dow = base.getDay();
-    const mondayOffset = dow === 0 ? -6 : 1 - dow;
-    const mon = new Date(y, m - 1, d + mondayOffset);
-    return mon.toLocaleDateString("en-CA");
-  })();
-  const weekEnd = (() => {
-    const [y, m, d] = weekStart.split("-").map(Number);
-    const sun = new Date(y, m - 1, d + 6);
-    return sun.toLocaleDateString("en-CA");
-  })();
+
+  const [y, m, d] = today.split("-").map(Number);
+  const base = new Date(y, m - 1, d);
+  const dow = base.getDay();
+  const mondayOffset = dow === 0 ? -6 : 1 - dow;
+  const weekStart = new Date(y, m - 1, d + mondayOffset).toLocaleDateString("en-CA");
+  const weekEnd = new Date(y, m - 1, d + mondayOffset + 6).toLocaleDateString("en-CA");
 
   const [tasksRes, goalsRes, habitsRes, projectsRes] = await Promise.all([
     db.from("tasks")
@@ -58,11 +52,9 @@ async function getUserContext(userId: string) {
     is_recurring: t.is_recurring,
   }));
 
-  const todayTasks = tasks.filter((t: any) =>
-    t.execution_date?.startsWith(today)
-  );
-  const weekTasks = tasks.filter((t: any) =>
-    t.execution_date >= weekStart && t.execution_date <= weekEnd + "T23:59"
+  const todayTasks = tasks.filter((t: any) => t.execution_date?.startsWith(today));
+  const weekTasks = tasks.filter(
+    (t: any) => t.execution_date >= weekStart && t.execution_date <= weekEnd + "T23:59"
   );
   const backlog = tasks.filter((t: any) => !t.execution_date);
 
@@ -89,10 +81,7 @@ async function getUserContext(userId: string) {
     };
   });
 
-  const projects = (projectsRes.data ?? []).map((p: any) => ({
-    id: p.id,
-    name: p.name,
-  }));
+  const projects = (projectsRes.data ?? []).map((p: any) => ({ id: p.id, name: p.name }));
 
   return { today, todayTasks, weekTasks, backlog, goals, habits, projects };
 }
@@ -106,12 +95,12 @@ Hoje é ${today} (fuso horário: America/Sao_Paulo).
 
 ## Tarefas de hoje (${todayTasks.length})
 ${todayTasks.length === 0 ? "Nenhuma tarefa para hoje." : todayTasks.map((t: any) =>
-  `- [P${t.priority_level}] ${t.title}${t.has_time ? ` às ${t.execution_date?.split("T")[1]?.slice(0,5)}` : ""}${t.project ? ` (${t.project})` : ""}${t.energy_level ? ` [${t.energy_level} energia]` : ""}`
+  `- [P${t.priority_level}] ${t.title}${t.has_time ? ` às ${t.execution_date?.split("T")[1]?.slice(0, 5)}` : ""}${t.project ? ` (${t.project})` : ""}${t.energy_level ? ` [${t.energy_level} energia]` : ""}`
 ).join("\n")}
 
 ## Tarefas desta semana (${weekTasks.length})
 ${weekTasks.length === 0 ? "Nenhuma tarefa esta semana." : weekTasks.map((t: any) =>
-  `- [${t.execution_date?.slice(0,10)}] [P${t.priority_level}] ${t.title}${t.project ? ` (${t.project})` : ""}`
+  `- [${t.execution_date?.slice(0, 10)}] [P${t.priority_level}] ${t.title}${t.project ? ` (${t.project})` : ""}`
 ).join("\n")}
 
 ## Backlog sem data (${backlog.length} tarefas)
@@ -132,17 +121,17 @@ ${projects.map((p: any) => `- ${p.name} (id: ${p.id})`).join("\n")}
 
 ## Instruções
 - Responda sempre em português do Brasil
-- Seja direto e prático — o usuário quer ajuda real, não papo vazio
-- Quando criar tarefas, use a tool create_task
-- Ao sugerir planos ou listas, use markdown simples (bullets, negrito)
-- Se o usuário pedir planejamento semanal, considere os hábitos e metas ao distribuir as tarefas
-- Não mencione IDs de tarefas/projetos nas respostas — use os nomes`;
+- Seja direto e prático
+- Use markdown: **negrito**, listas com -, títulos com ##
+- Quando criar múltiplas tarefas, use a tool create_task uma vez POR TAREFA — você pode chamar a ferramenta várias vezes na mesma resposta
+- Ao sugerir planos ou listas, distribua bem com markdown
+- Não mencione IDs nas respostas`;
 }
 
 const tools: Anthropic.Tool[] = [
   {
     name: "create_task",
-    description: "Cria uma nova tarefa no sistema do usuário",
+    description: "Cria uma nova tarefa no sistema. Pode ser chamada múltiplas vezes para criar várias tarefas.",
     input_schema: {
       type: "object" as const,
       properties: {
@@ -157,7 +146,7 @@ const tools: Anthropic.Tool[] = [
           type: "number",
           description: "Prioridade: 1=urgente, 2=alta, 3=normal, 4=baixa",
         },
-        project_id: { type: "string", description: "ID do projeto (use os IDs listados no contexto)" },
+        project_id: { type: "string", description: "ID do projeto" },
         energy_level: {
           type: "string",
           enum: ["high", "medium", "low"],
@@ -169,139 +158,137 @@ const tools: Anthropic.Tool[] = [
   },
 ];
 
+// Convert client messages to Anthropic format
+function toAnthropicMessages(messages: any[]): Anthropic.MessageParam[] {
+  return messages.map((msg) => {
+    if (typeof msg.content === "string") {
+      return { role: msg.role, content: msg.content };
+    }
+    // Array content (with images)
+    return {
+      role: msg.role,
+      content: msg.content.map((block: any) => {
+        if (block.type === "text") return { type: "text" as const, text: block.text };
+        if (block.type === "image") {
+          return {
+            type: "image" as const,
+            source: {
+              type: "base64" as const,
+              media_type: block.source.media_type as Anthropic.Base64ImageSource["media_type"],
+              data: block.source.data,
+            },
+          };
+        }
+        return { type: "text" as const, text: "" };
+      }),
+    };
+  });
+}
+
 export async function POST(req: NextRequest) {
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return new Response("Não autorizado", { status: 401 });
 
-    const { messages } = await req.json() as {
-      messages: Array<{ role: "user" | "assistant"; content: string }>;
-    };
-
+    const { messages } = await req.json();
     const ctx = await getUserContext(user.id);
     const systemPrompt = buildSystemPrompt(ctx);
+    const anthropicMessages = toAnthropicMessages(messages);
 
-    // Stream the response
     const encoder = new TextEncoder();
     const stream = new ReadableStream({
       async start(controller) {
-        try {
-          let fullResponse = "";
-          let pendingToolUse: { id: string; name: string; input: any } | null = null;
+        const send = (data: object) => {
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify(data)}\n\n`));
+        };
 
+        try {
+          // Use non-streaming to properly handle multiple tool calls
           const response = await anthropic.messages.create({
             model: "claude-sonnet-4-6",
-            max_tokens: 1024,
+            max_tokens: 2048,
             system: systemPrompt,
             tools,
-            messages,
-            stream: true,
+            messages: anthropicMessages,
           });
 
-          for await (const event of response) {
-            if (event.type === "content_block_delta") {
-              if (event.delta.type === "text_delta") {
-                fullResponse += event.delta.text;
-                controller.enqueue(
-                  encoder.encode(`data: ${JSON.stringify({ type: "text", text: event.delta.text })}\n\n`)
-                );
-              }
-            }
+          // Check if there are tool_use blocks
+          const toolUseBlocks = response.content.filter(
+            (b): b is Anthropic.ToolUseBlock => b.type === "tool_use"
+          );
+          const textBlocks = response.content.filter(
+            (b): b is Anthropic.TextBlock => b.type === "text"
+          );
 
-            if (event.type === "content_block_start") {
-              if (event.content_block.type === "tool_use") {
-                pendingToolUse = {
-                  id: event.content_block.id,
-                  name: event.content_block.name,
-                  input: {},
-                };
-              }
-            }
+          // Stream any text before tool calls
+          for (const block of textBlocks) {
+            if (block.text) send({ type: "text", text: block.text });
+          }
 
-            if (event.type === "content_block_delta") {
-              if (event.delta.type === "input_json_delta" && pendingToolUse) {
-                // Accumulate JSON — will be complete at message_stop
-              }
-            }
+          if (toolUseBlocks.length > 0) {
+            // Execute ALL tool calls in parallel
+            const toolResults: Anthropic.ToolResultBlockParam[] = await Promise.all(
+              toolUseBlocks.map(async (block) => {
+                if (block.name === "create_task") {
+                  const input = block.input as any;
+                  const result = await createTask({
+                    title: input.title,
+                    description: input.description,
+                    execution_date: input.execution_date,
+                    has_time: input.has_time ?? !!input.execution_date?.includes("T"),
+                    priority_level: input.priority_level ?? 3,
+                    project_id: input.project_id,
+                    energy_level: input.energy_level,
+                  });
 
-            if (event.type === "message_delta" && event.delta.stop_reason === "tool_use") {
-              // Tool use detected — get full message to extract input
-            }
+                  send({
+                    type: "tool_result",
+                    success: !result?.error,
+                    task_title: input.title,
+                    error: result?.error,
+                  });
 
-            if (event.type === "message_stop") {
-              // If there was tool use, re-fetch non-streaming to get full input
-              if (pendingToolUse) {
-                const fullMsg = await anthropic.messages.create({
-                  model: "claude-sonnet-4-6",
-                  max_tokens: 1024,
-                  system: systemPrompt,
-                  tools,
-                  messages,
-                });
-
-                for (const block of fullMsg.content) {
-                  if (block.type === "tool_use" && block.name === "create_task") {
-                    const input = block.input as any;
-                    const result = await createTask({
-                      title: input.title,
-                      description: input.description,
-                      execution_date: input.execution_date,
-                      has_time: input.has_time ?? !!input.execution_date?.includes("T"),
-                      priority_level: input.priority_level ?? 3,
-                      project_id: input.project_id,
-                      energy_level: input.energy_level,
-                    });
-
-                    if (result?.error) {
-                      controller.enqueue(
-                        encoder.encode(`data: ${JSON.stringify({ type: "tool_result", success: false, error: result.error })}\n\n`)
-                      );
-                    } else {
-                      controller.enqueue(
-                        encoder.encode(`data: ${JSON.stringify({ type: "tool_result", success: true, task_title: input.title })}\n\n`)
-                      );
-
-                      // Follow-up message confirming the action
-                      const followUp = await anthropic.messages.create({
-                        model: "claude-sonnet-4-6",
-                        max_tokens: 256,
-                        system: systemPrompt,
-                        tools,
-                        messages: [
-                          ...messages,
-                          { role: "assistant", content: fullMsg.content },
-                          {
-                            role: "user",
-                            content: [{
-                              type: "tool_result",
-                              tool_use_id: block.id,
-                              content: `Tarefa "${input.title}" criada com sucesso.`,
-                            }],
-                          },
-                        ],
-                      });
-
-                      for (const b of followUp.content) {
-                        if (b.type === "text") {
-                          controller.enqueue(
-                            encoder.encode(`data: ${JSON.stringify({ type: "text", text: b.text })}\n\n`)
-                          );
-                        }
-                      }
-                    }
-                  }
+                  return {
+                    type: "tool_result" as const,
+                    tool_use_id: block.id,
+                    content: result?.error
+                      ? `Erro ao criar tarefa: ${result.error}`
+                      : `Tarefa "${input.title}" criada com sucesso.`,
+                  };
                 }
+                return {
+                  type: "tool_result" as const,
+                  tool_use_id: block.id,
+                  content: "Ferramenta não reconhecida.",
+                };
+              })
+            );
+
+            // Follow-up with all tool results at once
+            const followUp = await anthropic.messages.create({
+              model: "claude-sonnet-4-6",
+              max_tokens: 512,
+              system: systemPrompt,
+              tools,
+              messages: [
+                ...anthropicMessages,
+                { role: "assistant" as const, content: response.content },
+                { role: "user" as const, content: toolResults },
+              ],
+            });
+
+            for (const block of followUp.content) {
+              if (block.type === "text" && block.text) {
+                send({ type: "final_text", text: block.text });
               }
             }
           }
 
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: "done" })}\n\n`));
+          send({ type: "done" });
           controller.close();
         } catch (err: any) {
-          controller.enqueue(
-            encoder.encode(`data: ${JSON.stringify({ type: "error", message: err.message })}\n\n`)
-          );
+          send({ type: "error", message: err.message });
           controller.close();
         }
       },
