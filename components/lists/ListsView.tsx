@@ -354,7 +354,7 @@ function ItemRow({
     <div className="group flex items-center gap-3 py-1.5">
       <button
         onClick={() => onToggle(item)}
-        className="flex-shrink-0 h-4 w-4 rounded-full border flex items-center justify-center transition-colors"
+        className="flex-shrink-0 h-4 w-4 rounded-full border-2 flex items-center justify-center transition-colors"
         style={{
           borderColor: item.is_checked ? "#10b981" : "#52525b",
           backgroundColor: item.is_checked ? "#10b981" : "transparent",
