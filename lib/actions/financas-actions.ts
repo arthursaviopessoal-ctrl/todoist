@@ -4,7 +4,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import type { CreditCard, CardPurchase, CreditCardWithPurchases } from "@/types/database";
+import type { CreditCard, CardPurchase, CreditCardWithPurchases, Bill, BillPayment, BillWithPayments, BankAccount } from "@/types/database";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -288,4 +288,184 @@ export async function getCardMonthTotal(cardId: string, month: number, year: num
       return months.some((bm) => bm.month === month && bm.year === year);
     })
     .reduce((sum, p) => sum + Number(p.installment_amount), 0);
+}
+
+// ─── Bills ────────────────────────────────────────────────────────────────────
+
+/** Check if a bill appears in the given month based on its recurrence and creation date */
+function billAppearsInMonth(bill: Bill, month: number, year: number): boolean {
+  const created = new Date(bill.created_at);
+  const createdMonth = created.getMonth() + 1;
+  const createdYear = created.getFullYear();
+
+  // Bill shouldn't appear before its creation month
+  if (year < createdYear || (year === createdYear && month < createdMonth)) return false;
+
+  if (bill.recurrence === "once") {
+    return month === createdMonth && year === createdYear;
+  }
+
+  const intervals: Record<string, number> = {
+    monthly: 1,
+    bimonthly: 2,
+    quarterly: 3,
+    semiannual: 6,
+    annual: 12,
+  };
+
+  const interval = intervals[bill.recurrence] ?? 1;
+  const totalMonthsFromCreation = (year - createdYear) * 12 + (month - createdMonth);
+  return totalMonthsFromCreation % interval === 0;
+}
+
+export async function getBillsForMonth(month: number, year: number): Promise<BillWithPayments[]> {
+  const supabase = await createClient();
+  const db = supabase as any;
+
+  const { data: bills } = await db
+    .from("bills")
+    .select("*, card:credit_cards(*)")
+    .eq("is_active", true)
+    .order("due_day", { ascending: true });
+
+  if (!bills) return [];
+
+  const filtered = (bills as (Bill & { card: CreditCard | null })[]).filter((b) =>
+    billAppearsInMonth(b, month, year)
+  );
+
+  if (filtered.length === 0) return [];
+
+  const { data: payments } = await db
+    .from("bill_payments")
+    .select("*")
+    .in("bill_id", filtered.map((b) => b.id))
+    .eq("month", month)
+    .eq("year", year);
+
+  const paymentMap = new Map<string, BillPayment>(
+    (payments ?? []).map((p: BillPayment) => [p.bill_id, p])
+  );
+
+  return filtered.map((bill) => ({
+    ...bill,
+    payments: paymentMap.has(bill.id) ? [paymentMap.get(bill.id)!] : [],
+  }));
+}
+
+export async function createBill(data: {
+  name: string;
+  category: string;
+  amount: number;
+  due_day: number;
+  recurrence: Bill["recurrence"];
+  card_id?: string | null;
+}) {
+  const supabase = await createClient();
+  const db = supabase as any;
+  const { error } = await db.from("bills").insert(data);
+  if (error) return { error: error.message };
+  revalidatePath("/financas");
+  return { success: true };
+}
+
+export async function deleteBill(id: string) {
+  const supabase = await createClient();
+  const db = supabase as any;
+  await db.from("bills").delete().eq("id", id);
+  revalidatePath("/financas");
+  return { success: true };
+}
+
+export async function payBill(data: {
+  bill_id: string;
+  month: number;
+  year: number;
+  amount_paid: number;
+  account_id: string;
+  bill_name: string;
+}) {
+  const supabase = await createClient();
+  const db = supabase as any;
+
+  // Upsert bill_payment
+  const { data: payment, error } = await db
+    .from("bill_payments")
+    .upsert({
+      bill_id: data.bill_id,
+      month: data.month,
+      year: data.year,
+      is_paid: true,
+      paid_date: new Date().toISOString().slice(0, 10),
+      account_id: data.account_id,
+      amount_paid: data.amount_paid,
+    }, { onConflict: "bill_id,month,year" })
+    .select()
+    .single();
+
+  if (error) return { error: error.message };
+
+  // Debit from bank account
+  const { data: account } = await db
+    .from("bank_accounts")
+    .select("checking_balance")
+    .eq("id", data.account_id)
+    .single();
+
+  if (account) {
+    await db.from("bank_accounts").update({
+      checking_balance: Number(account.checking_balance) - data.amount_paid,
+    }).eq("id", data.account_id);
+
+    await db.from("bank_transactions").insert({
+      account_id: data.account_id,
+      type: "out",
+      amount: data.amount_paid,
+      description: `Pagamento: ${data.bill_name}`,
+      date: new Date().toISOString().slice(0, 10),
+      bill_payment_id: payment.id,
+    });
+  }
+
+  revalidatePath("/financas");
+  return { success: true };
+}
+
+export async function unpayBill(billId: string, month: number, year: number) {
+  const supabase = await createClient();
+  const db = supabase as any;
+
+  // Find payment and reverse bank transaction
+  const { data: payment } = await db
+    .from("bill_payments")
+    .select("*, bank_transactions(*)")
+    .eq("bill_id", billId)
+    .eq("month", month)
+    .eq("year", year)
+    .single();
+
+  if (payment?.account_id && payment?.amount_paid) {
+    const { data: account } = await db
+      .from("bank_accounts")
+      .select("checking_balance")
+      .eq("id", payment.account_id)
+      .single();
+
+    if (account) {
+      await db.from("bank_accounts").update({
+        checking_balance: Number(account.checking_balance) + Number(payment.amount_paid),
+      }).eq("id", payment.account_id);
+    }
+
+    await db.from("bank_transactions").delete().eq("bill_payment_id", payment.id);
+  }
+
+  await db.from("bill_payments")
+    .update({ is_paid: false, paid_date: null, account_id: null, amount_paid: null })
+    .eq("bill_id", billId)
+    .eq("month", month)
+    .eq("year", year);
+
+  revalidatePath("/financas");
+  return { success: true };
 }

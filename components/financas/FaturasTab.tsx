@@ -1,0 +1,462 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { Plus, X, Check, Trash2, CreditCard, CheckCircle2, Circle } from "lucide-react";
+import {
+  getBillsForMonth,
+  createBill,
+  deleteBill,
+  payBill,
+  unpayBill,
+} from "@/lib/actions/financas-actions";
+import type { BillWithPayments, BankAccount, CreditCard as CreditCardType } from "@/types/database";
+import { PURCHASE_CATEGORIES, PURCHASE_CATEGORY_LABELS, BILL_RECURRENCE_LABELS } from "@/types/database";
+
+const RECURRENCE_OPTIONS = [
+  "monthly", "bimonthly", "quarterly", "semiannual", "annual", "once",
+] as const;
+
+function fmt(value: number) {
+  return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
+// ─── Bill Form ────────────────────────────────────────────────────────────────
+
+function BillForm({
+  onClose,
+  onSave,
+  cards,
+}: {
+  onClose: () => void;
+  onSave: () => void;
+  cards: CreditCardType[];
+}) {
+  const [, startTransition] = useTransition();
+  const [isCardBill, setIsCardBill] = useState(false);
+  const [form, setForm] = useState({
+    name: "",
+    category: "outro",
+    amount: "",
+    due_day: "",
+    recurrence: "monthly" as typeof RECURRENCE_OPTIONS[number],
+    card_id: "",
+  });
+
+  function set(key: string, value: string) {
+    setForm((f) => ({ ...f, [key]: value }));
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    startTransition(async () => {
+      await createBill({
+        name: form.name,
+        category: form.category,
+        amount: isCardBill ? 0 : parseFloat(form.amount),
+        due_day: parseInt(form.due_day),
+        recurrence: form.recurrence,
+        card_id: isCardBill ? form.card_id || null : null,
+      });
+      onSave();
+      onClose();
+    });
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+      <div className="w-full max-w-md rounded-2xl border border-zinc-700 bg-zinc-900 p-6 shadow-2xl">
+        <div className="flex items-center justify-between mb-5">
+          <h3 className="text-base font-semibold text-zinc-100">Nova conta</h3>
+          <button onClick={onClose} className="text-zinc-500 hover:text-zinc-300"><X className="h-5 w-5" /></button>
+        </div>
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          {cards.length > 0 && (
+            <div className="flex rounded-lg border border-zinc-700 overflow-hidden">
+              <button type="button" onClick={() => setIsCardBill(false)}
+                className={["flex-1 py-2 text-sm font-medium transition-colors flex items-center justify-center gap-1.5",
+                  !isCardBill ? "bg-zinc-700 text-zinc-100" : "text-zinc-500 hover:text-zinc-300"].join(" ")}>
+                Conta manual
+              </button>
+              <button type="button" onClick={() => setIsCardBill(true)}
+                className={["flex-1 py-2 text-sm font-medium transition-colors flex items-center justify-center gap-1.5",
+                  isCardBill ? "bg-zinc-700 text-zinc-100" : "text-zinc-500 hover:text-zinc-300"].join(" ")}>
+                <CreditCard className="h-3.5 w-3.5" /> Fatura de cartão
+              </button>
+            </div>
+          )}
+
+          {isCardBill ? (
+            <div>
+              <label className="text-xs text-zinc-400 mb-1 block">Cartão</label>
+              <select required value={form.card_id} onChange={(e) => set("card_id", e.target.value)}
+                className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500">
+                <option value="">Selecione o cartão</option>
+                {cards.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+              <p className="text-xs text-zinc-600 mt-1">O valor será calculado automaticamente pela fatura do mês.</p>
+            </div>
+          ) : (
+            <>
+              <div>
+                <label className="text-xs text-zinc-400 mb-1 block">Nome</label>
+                <input required value={form.name} onChange={(e) => set("name", e.target.value)}
+                  placeholder="Ex: Energia, Internet, Aluguel..."
+                  className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500" />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs text-zinc-400 mb-1 block">Categoria</label>
+                  <select value={form.category} onChange={(e) => set("category", e.target.value)}
+                    className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500">
+                    {PURCHASE_CATEGORIES.map((c) => (
+                      <option key={c} value={c}>{PURCHASE_CATEGORY_LABELS[c]}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs text-zinc-400 mb-1 block">Valor (R$)</label>
+                  <input required type="number" min="0" step="0.01" value={form.amount}
+                    onChange={(e) => set("amount", e.target.value)}
+                    placeholder="0.00"
+                    className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500" />
+                </div>
+              </div>
+            </>
+          )}
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs text-zinc-400 mb-1 block">Dia de vencimento</label>
+              <input required type="number" min="1" max="31" value={form.due_day}
+                onChange={(e) => set("due_day", e.target.value)}
+                placeholder="10"
+                className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500" />
+            </div>
+            <div>
+              <label className="text-xs text-zinc-400 mb-1 block">Recorrência</label>
+              <select value={form.recurrence} onChange={(e) => set("recurrence", e.target.value)}
+                className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500">
+                {RECURRENCE_OPTIONS.map((r) => (
+                  <option key={r} value={r}>{BILL_RECURRENCE_LABELS[r]}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 mt-1">
+            <button type="button" onClick={onClose} className="px-4 py-2 text-sm text-zinc-400 hover:text-zinc-200">Cancelar</button>
+            <button type="submit" className="px-4 py-2 rounded-lg bg-emerald-600 text-sm font-medium text-white hover:bg-emerald-500 transition-colors">Salvar</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ─── Pay Modal ────────────────────────────────────────────────────────────────
+
+function PayModal({
+  bill,
+  amount,
+  month,
+  year,
+  accounts,
+  onClose,
+  onSave,
+}: {
+  bill: BillWithPayments;
+  amount: number;
+  month: number;
+  year: number;
+  accounts: BankAccount[];
+  onClose: () => void;
+  onSave: () => void;
+}) {
+  const [, startTransition] = useTransition();
+  const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
+  const [customAmount, setCustomAmount] = useState(amount.toFixed(2));
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    startTransition(async () => {
+      await payBill({
+        bill_id: bill.id,
+        month,
+        year,
+        amount_paid: parseFloat(customAmount),
+        account_id: accountId,
+        bill_name: bill.name,
+      });
+      onSave();
+      onClose();
+    });
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+      <div className="w-full max-w-sm rounded-2xl border border-zinc-700 bg-zinc-900 p-6 shadow-2xl">
+        <div className="flex items-center justify-between mb-5">
+          <h3 className="text-base font-semibold text-zinc-100">Pagar conta</h3>
+          <button onClick={onClose} className="text-zinc-500 hover:text-zinc-300"><X className="h-5 w-5" /></button>
+        </div>
+        <p className="text-sm text-zinc-400 mb-4">{bill.name}</p>
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <div>
+            <label className="text-xs text-zinc-400 mb-1 block">Valor pago (R$)</label>
+            <input required type="number" min="0.01" step="0.01" value={customAmount}
+              onChange={(e) => setCustomAmount(e.target.value)}
+              className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500" />
+          </div>
+          <div>
+            <label className="text-xs text-zinc-400 mb-1 block">Debitar de</label>
+            {accounts.length === 0 ? (
+              <p className="text-xs text-zinc-500">Nenhuma conta bancária cadastrada.</p>
+            ) : (
+              <select value={accountId} onChange={(e) => setAccountId(e.target.value)} required
+                className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500">
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>{a.name} — {a.bank_name} ({fmt(Number(a.checking_balance))})</option>
+                ))}
+              </select>
+            )}
+          </div>
+          <div className="flex justify-end gap-2 mt-1">
+            <button type="button" onClick={onClose} className="px-4 py-2 text-sm text-zinc-400 hover:text-zinc-200">Cancelar</button>
+            <button type="submit" disabled={accounts.length === 0}
+              className="px-4 py-2 rounded-lg bg-emerald-600 text-sm font-medium text-white hover:bg-emerald-500 disabled:opacity-50 transition-colors">
+              Confirmar pagamento
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ─── Bill Row ─────────────────────────────────────────────────────────────────
+
+function BillRow({
+  bill,
+  month,
+  year,
+  accounts,
+  cardTotal,
+  onRefresh,
+}: {
+  bill: BillWithPayments;
+  month: number;
+  year: number;
+  accounts: BankAccount[];
+  cardTotal: number;
+  onRefresh: () => void;
+}) {
+  const [showPay, setShowPay] = useState(false);
+  const [showDelete, setShowDelete] = useState(false);
+  const [, startTransition] = useTransition();
+
+  const payment = bill.payments[0];
+  const isPaid = payment?.is_paid ?? false;
+  const isCardBill = !!bill.card_id;
+  const displayAmount = isCardBill ? cardTotal : Number(bill.amount);
+  const categoryLabel = PURCHASE_CATEGORY_LABELS[bill.category as keyof typeof PURCHASE_CATEGORY_LABELS] ?? bill.category;
+
+  function handleUnpay() {
+    startTransition(async () => {
+      await unpayBill(bill.id, month, year);
+      onRefresh();
+    });
+  }
+
+  function handleDelete() {
+    startTransition(async () => {
+      await deleteBill(bill.id);
+      onRefresh();
+    });
+  }
+
+  return (
+    <>
+      <div className={["group flex items-center gap-3 rounded-xl border px-4 py-3 transition-colors",
+        isPaid ? "border-zinc-800/50 bg-zinc-900/40 opacity-60" : "border-zinc-800 bg-zinc-900"].join(" ")}>
+        <button
+          onClick={() => isPaid ? handleUnpay() : setShowPay(true)}
+          className="flex-shrink-0 transition-colors"
+          title={isPaid ? "Marcar como não pago" : "Marcar como pago"}
+        >
+          {isPaid
+            ? <CheckCircle2 className="h-5 w-5 text-emerald-500" />
+            : <Circle className="h-5 w-5 text-zinc-600 hover:text-emerald-400" />}
+        </button>
+
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2">
+            <p className={["text-sm font-medium truncate", isPaid ? "line-through text-zinc-500" : "text-zinc-100"].join(" ")}>
+              {bill.name || bill.card?.name}
+              {isCardBill && <span className="ml-1.5 text-xs text-zinc-600">(fatura)</span>}
+            </p>
+          </div>
+          <div className="flex items-center gap-2 mt-0.5">
+            <span className="text-xs text-zinc-600">{categoryLabel}</span>
+            <span className="text-xs text-zinc-700">· vence dia {bill.due_day}</span>
+            <span className="text-xs text-zinc-700">· {BILL_RECURRENCE_LABELS[bill.recurrence]}</span>
+          </div>
+        </div>
+
+        <div className="text-right flex-shrink-0">
+          <p className={["text-sm font-semibold", isPaid ? "text-zinc-500" : "text-zinc-100"].join(" ")}>
+            {isCardBill && displayAmount === 0 ? <span className="text-xs text-zinc-600">sem compras</span> : fmt(displayAmount)}
+          </p>
+          {isPaid && payment?.amount_paid && (
+            <p className="text-xs text-emerald-600">pago {fmt(Number(payment.amount_paid))}</p>
+          )}
+        </div>
+
+        {showDelete ? (
+          <div className="flex items-center gap-1">
+            <button onClick={handleDelete} className="text-red-400 hover:text-red-300 p-1"><Check className="h-4 w-4" /></button>
+            <button onClick={() => setShowDelete(false)} className="text-zinc-500 p-1"><X className="h-4 w-4" /></button>
+          </div>
+        ) : (
+          <button onClick={() => setShowDelete(true)}
+            className="opacity-0 group-hover:opacity-100 text-zinc-600 hover:text-red-400 transition-all p-1">
+            <Trash2 className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+
+      {showPay && (
+        <PayModal
+          bill={bill}
+          amount={displayAmount}
+          month={month}
+          year={year}
+          accounts={accounts}
+          onClose={() => setShowPay(false)}
+          onSave={onRefresh}
+        />
+      )}
+    </>
+  );
+}
+
+// ─── Main Tab ─────────────────────────────────────────────────────────────────
+
+export function FaturasTab({
+  accounts,
+  cards,
+}: {
+  accounts: BankAccount[];
+  cards: CreditCardType[];
+}) {
+  const now = new Date();
+  const [month, setMonth] = useState(now.getMonth() + 1);
+  const [year, setYear] = useState(now.getFullYear());
+  const [bills, setBills] = useState<BillWithPayments[]>([]);
+  const [cardTotals, setCardTotals] = useState<Record<string, number>>({});
+  const [loaded, setLoaded] = useState(false);
+  const [showForm, setShowForm] = useState(false);
+  const [, startTransition] = useTransition();
+
+  function load(m = month, y = year) {
+    startTransition(async () => {
+      const { getBillsForMonth, getCardMonthTotal } = await import("@/lib/actions/financas-actions");
+      const data = await getBillsForMonth(m, y);
+      setBills(data);
+
+      // Load card totals for card-linked bills
+      const totals: Record<string, number> = {};
+      for (const b of data) {
+        if (b.card_id) {
+          totals[b.card_id] = await getCardMonthTotal(b.card_id, m, y);
+        }
+      }
+      setCardTotals(totals);
+      setLoaded(true);
+    });
+  }
+
+  if (!loaded) load();
+
+  function navigateMonth(dir: 1 | -1) {
+    const d = new Date(year, month - 1 + dir, 1);
+    const m = d.getMonth() + 1;
+    const y = d.getFullYear();
+    setMonth(m);
+    setYear(y);
+    setLoaded(false);
+    load(m, y);
+  }
+
+  const totalPending = bills
+    .filter((b) => !(b.payments[0]?.is_paid))
+    .reduce((sum, b) => sum + (b.card_id ? (cardTotals[b.card_id] ?? 0) : Number(b.amount)), 0);
+
+  const totalPaid = bills
+    .filter((b) => b.payments[0]?.is_paid)
+    .reduce((sum, b) => sum + Number(b.payments[0]?.amount_paid ?? 0), 0);
+
+  const monthName = new Date(year, month - 1, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+
+  return (
+    <div>
+      {/* Month navigator */}
+      <div className="flex items-center justify-between mb-6">
+        <button onClick={() => navigateMonth(-1)} className="text-zinc-500 hover:text-zinc-200 px-2 py-1 rounded-lg hover:bg-zinc-800 transition-colors">←</button>
+        <span className="text-sm font-medium text-zinc-300 capitalize">{monthName}</span>
+        <button onClick={() => navigateMonth(1)} className="text-zinc-500 hover:text-zinc-200 px-2 py-1 rounded-lg hover:bg-zinc-800 transition-colors">→</button>
+      </div>
+
+      {/* Summary */}
+      <div className="grid grid-cols-2 gap-3 mb-6">
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3">
+          <p className="text-xs text-zinc-500 mb-1">A pagar</p>
+          <p className="text-xl font-semibold text-red-400">{fmt(totalPending)}</p>
+        </div>
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3">
+          <p className="text-xs text-zinc-500 mb-1">Pago</p>
+          <p className="text-xl font-semibold text-emerald-400">{fmt(totalPaid)}</p>
+        </div>
+      </div>
+
+      {/* Bills list */}
+      <div className="flex items-center justify-between mb-3">
+        <h4 className="text-sm font-medium text-zinc-400">
+          {bills.length} {bills.length === 1 ? "conta" : "contas"}
+        </h4>
+        <button onClick={() => setShowForm(true)}
+          className="flex items-center gap-1.5 rounded-lg border border-emerald-700 bg-emerald-600/20 px-3 py-1.5 text-xs font-medium text-emerald-400 hover:bg-emerald-600/30 transition-colors">
+          <Plus className="h-3.5 w-3.5" /> Nova conta
+        </button>
+      </div>
+
+      {bills.length === 0 ? (
+        <div className="flex flex-col items-center justify-center h-40 text-center">
+          <p className="text-zinc-500 text-sm">Nenhuma conta para este mês.</p>
+          <button onClick={() => setShowForm(true)} className="text-xs text-emerald-500 mt-2 hover:underline">Adicionar conta</button>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-2">
+          {bills.map((bill) => (
+            <BillRow
+              key={bill.id}
+              bill={bill}
+              month={month}
+              year={year}
+              accounts={accounts}
+              cardTotal={bill.card_id ? (cardTotals[bill.card_id] ?? 0) : 0}
+              onRefresh={() => { setLoaded(false); load(month, year); }}
+            />
+          ))}
+        </div>
+      )}
+
+      {showForm && (
+        <BillForm
+          cards={cards}
+          onClose={() => setShowForm(false)}
+          onSave={() => { setLoaded(false); load(month, year); }}
+        />
+      )}
+    </div>
+  );
+}
