@@ -129,6 +129,7 @@ export async function createCardPurchase(data: {
   category: string;
   total_amount: number;
   is_installment: boolean;
+  is_recurring: boolean;
   installments_count: number;
   installment_amount: number;
   purchase_date: string;
@@ -136,6 +137,28 @@ export async function createCardPurchase(data: {
   const supabase = await createClient();
   const db = supabase as any;
   const { error } = await db.from("card_purchases").insert(data);
+  if (error) return { error: error.message };
+  revalidatePath("/financas");
+  return { success: true };
+}
+
+export async function updateCardPurchase(
+  id: string,
+  data: Partial<{
+    name: string;
+    place: string | null;
+    category: string;
+    total_amount: number;
+    is_installment: boolean;
+    is_recurring: boolean;
+    installments_count: number;
+    installment_amount: number;
+    purchase_date: string;
+  }>
+) {
+  const supabase = await createClient();
+  const db = supabase as any;
+  const { error } = await db.from("card_purchases").update(data).eq("id", id);
   if (error) return { error: error.message };
   revalidatePath("/financas");
   return { success: true };
@@ -304,9 +327,11 @@ export async function getCardOutstandingBalance(cardId: string): Promise<number>
   const currentYear = now.getFullYear();
 
   return (purchases as CardPurchase[]).reduce((sum, p) => {
+    // Recurring purchases (subscriptions) don't consume the limit
+    if (p.is_recurring) return sum;
+
     const firstBilling = getBillingMonth(p.purchase_date, card.best_purchase_day);
 
-    // Months elapsed from first billing up to (not including) current month
     const elapsed =
       (currentYear - firstBilling.year) * 12 + (currentMonth - firstBilling.month);
 
@@ -415,6 +440,24 @@ export async function createBill(data: {
   return { success: true };
 }
 
+export async function updateBill(
+  id: string,
+  data: Partial<{
+    name: string;
+    category: string;
+    amount: number;
+    due_day: number;
+    recurrence: Bill["recurrence"];
+  }>
+) {
+  const supabase = await createClient();
+  const db = supabase as any;
+  const { error } = await db.from("bills").update(data).eq("id", id);
+  if (error) return { error: error.message };
+  revalidatePath("/financas");
+  return { success: true };
+}
+
 export async function deleteBill(id: string) {
   const supabase = await createClient();
   const db = supabase as any;
@@ -428,13 +471,12 @@ export async function payBill(data: {
   month: number;
   year: number;
   amount_paid: number;
-  account_id: string;
+  account_id: string | null;
   bill_name: string;
 }) {
   const supabase = await createClient();
   const db = supabase as any;
 
-  // Upsert bill_payment
   const { data: payment, error } = await db
     .from("bill_payments")
     .upsert({
@@ -451,26 +493,28 @@ export async function payBill(data: {
 
   if (error) return { error: error.message };
 
-  // Debit from bank account
-  const { data: account } = await db
-    .from("bank_accounts")
-    .select("checking_balance")
-    .eq("id", data.account_id)
-    .single();
+  // Only debit if an account was selected
+  if (data.account_id) {
+    const { data: account } = await db
+      .from("bank_accounts")
+      .select("checking_balance")
+      .eq("id", data.account_id)
+      .single();
 
-  if (account) {
-    await db.from("bank_accounts").update({
-      checking_balance: Number(account.checking_balance) - data.amount_paid,
-    }).eq("id", data.account_id);
+    if (account) {
+      await db.from("bank_accounts").update({
+        checking_balance: Number(account.checking_balance) - data.amount_paid,
+      }).eq("id", data.account_id);
 
-    await db.from("bank_transactions").insert({
-      account_id: data.account_id,
-      type: "out",
-      amount: data.amount_paid,
-      description: `Pagamento: ${data.bill_name}`,
-      date: new Date().toISOString().slice(0, 10),
-      bill_payment_id: payment.id,
-    });
+      await db.from("bank_transactions").insert({
+        account_id: data.account_id,
+        type: "out",
+        amount: data.amount_paid,
+        description: `Pagamento: ${data.bill_name}`,
+        date: new Date().toISOString().slice(0, 10),
+        bill_payment_id: payment.id,
+      });
+    }
   }
 
   revalidatePath("/financas");

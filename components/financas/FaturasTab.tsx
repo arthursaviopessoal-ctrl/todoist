@@ -1,16 +1,17 @@
 "use client";
 
 import { useState, useTransition, useEffect, useCallback } from "react";
-import { Plus, X, Check, Trash2, CreditCard, CheckCircle2, Circle } from "lucide-react";
+import { Plus, X, Check, Trash2, CreditCard, CheckCircle2, Circle, Pencil } from "lucide-react";
 import {
   getBillsForMonth,
   getCardMonthTotal,
   createBill,
+  updateBill,
   deleteBill,
   payBill,
   unpayBill,
 } from "@/lib/actions/financas-actions";
-import type { BillWithPayments, BankAccount, CreditCard as CreditCardType } from "@/types/database";
+import type { BillWithPayments, Bill, BankAccount, CreditCard as CreditCardType } from "@/types/database";
 import { PURCHASE_CATEGORIES, PURCHASE_CATEGORY_LABELS, BILL_RECURRENCE_LABELS } from "@/types/database";
 
 const RECURRENCE_OPTIONS = [
@@ -174,7 +175,7 @@ function PayModal({
   onSave: () => void;
 }) {
   const [, startTransition] = useTransition();
-  const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
+  const [accountId, setAccountId] = useState("none");
   const [customAmount, setCustomAmount] = useState(amount.toFixed(2));
 
   function handleSubmit(e: React.FormEvent) {
@@ -185,7 +186,7 @@ function PayModal({
         month,
         year,
         amount_paid: parseFloat(customAmount),
-        account_id: accountId,
+        account_id: accountId === "none" ? null : accountId,
         bill_name: bill.name,
       });
       onSave();
@@ -210,21 +211,17 @@ function PayModal({
           </div>
           <div>
             <label className="text-xs text-zinc-400 mb-1 block">Debitar de</label>
-            {accounts.length === 0 ? (
-              <p className="text-xs text-zinc-500">Nenhuma conta bancária cadastrada.</p>
-            ) : (
-              <select value={accountId} onChange={(e) => setAccountId(e.target.value)} required
-                className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500">
-                {accounts.map((a) => (
-                  <option key={a.id} value={a.id}>{a.name} — {a.bank_name} ({fmt(Number(a.checking_balance))})</option>
-                ))}
-              </select>
-            )}
+            <select value={accountId} onChange={(e) => setAccountId(e.target.value)}
+              className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500">
+              <option value="none">Não debitar de nenhuma conta</option>
+              {accounts.map((a) => (
+                <option key={a.id} value={a.id}>{a.name} — {a.bank_name} ({fmt(Number(a.checking_balance))})</option>
+              ))}
+            </select>
           </div>
           <div className="flex justify-end gap-2 mt-1">
             <button type="button" onClick={onClose} className="px-4 py-2 text-sm text-zinc-400 hover:text-zinc-200">Cancelar</button>
-            <button type="submit" disabled={accounts.length === 0}
-              className="px-4 py-2 rounded-lg bg-emerald-600 text-sm font-medium text-white hover:bg-emerald-500 disabled:opacity-50 transition-colors">
+            <button type="submit" className="px-4 py-2 rounded-lg bg-emerald-600 text-sm font-medium text-white hover:bg-emerald-500 transition-colors">
               Confirmar pagamento
             </button>
           </div>
@@ -252,6 +249,7 @@ function BillRow({
   onRefresh: () => void;
 }) {
   const [showPay, setShowPay] = useState(false);
+  const [showEdit, setShowEdit] = useState(false);
   const [showDelete, setShowDelete] = useState(false);
   const [, startTransition] = useTransition();
 
@@ -318,25 +316,107 @@ function BillRow({
             <button onClick={() => setShowDelete(false)} className="text-zinc-500 p-1"><X className="h-4 w-4" /></button>
           </div>
         ) : (
-          <button onClick={() => setShowDelete(true)}
-            className="opacity-0 group-hover:opacity-100 text-zinc-600 hover:text-red-400 transition-all p-1">
-            <Trash2 className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-all">
+            {!isCardBill && (
+              <button onClick={() => setShowEdit(true)} className="text-zinc-600 hover:text-zinc-300 p-1"><Pencil className="h-4 w-4" /></button>
+            )}
+            <button onClick={() => setShowDelete(true)} className="text-zinc-600 hover:text-red-400 p-1"><Trash2 className="h-4 w-4" /></button>
+          </div>
         )}
       </div>
 
       {showPay && (
-        <PayModal
-          bill={bill}
-          amount={displayAmount}
-          month={month}
-          year={year}
-          accounts={accounts}
-          onClose={() => setShowPay(false)}
-          onSave={onRefresh}
-        />
+        <PayModal bill={bill} amount={displayAmount} month={month} year={year} accounts={accounts}
+          onClose={() => setShowPay(false)} onSave={onRefresh} />
+      )}
+      {showEdit && (
+        <BillEditForm bill={bill} onClose={() => setShowEdit(false)} onSave={onRefresh} />
       )}
     </>
+  );
+}
+
+// ─── Bill Edit Form ───────────────────────────────────────────────────────────
+
+function BillEditForm({ bill, onClose, onSave }: { bill: BillWithPayments; onClose: () => void; onSave: () => void }) {
+  const [, startTransition] = useTransition();
+  const [form, setForm] = useState({
+    name: bill.name,
+    category: bill.category,
+    amount: String(bill.amount),
+    due_day: String(bill.due_day),
+    recurrence: bill.recurrence,
+  });
+
+  function set(key: string, value: string) {
+    setForm((f) => ({ ...f, [key]: value }));
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    startTransition(async () => {
+      await updateBill(bill.id, {
+        name: form.name,
+        category: form.category,
+        amount: parseFloat(form.amount),
+        due_day: parseInt(form.due_day),
+        recurrence: form.recurrence as Bill["recurrence"],
+      });
+      onSave();
+      onClose();
+    });
+  }
+
+  const RECURRENCE_OPTIONS = ["monthly", "bimonthly", "quarterly", "semiannual", "annual", "once"] as const;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+      <div className="w-full max-w-md rounded-2xl border border-zinc-700 bg-zinc-900 p-6 shadow-2xl">
+        <div className="flex items-center justify-between mb-5">
+          <h3 className="text-base font-semibold text-zinc-100">Editar conta</h3>
+          <button onClick={onClose} className="text-zinc-500 hover:text-zinc-300"><X className="h-5 w-5" /></button>
+        </div>
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <div>
+            <label className="text-xs text-zinc-400 mb-1 block">Nome</label>
+            <input required value={form.name} onChange={(e) => set("name", e.target.value)}
+              className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs text-zinc-400 mb-1 block">Categoria</label>
+              <select value={form.category} onChange={(e) => set("category", e.target.value)}
+                className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500">
+                {PURCHASE_CATEGORIES.map((c) => <option key={c} value={c}>{PURCHASE_CATEGORY_LABELS[c]}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="text-xs text-zinc-400 mb-1 block">Valor (R$)</label>
+              <input required type="number" min="0" step="0.01" value={form.amount} onChange={(e) => set("amount", e.target.value)}
+                className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500" />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs text-zinc-400 mb-1 block">Dia de vencimento</label>
+              <input required type="number" min="1" max="31" value={form.due_day} onChange={(e) => set("due_day", e.target.value)}
+                className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500" />
+            </div>
+            <div>
+              <label className="text-xs text-zinc-400 mb-1 block">Recorrência</label>
+              <select value={form.recurrence} onChange={(e) => set("recurrence", e.target.value)}
+                className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500">
+                {RECURRENCE_OPTIONS.map((r) => <option key={r} value={r}>{BILL_RECURRENCE_LABELS[r]}</option>)}
+              </select>
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 mt-1">
+            <button type="button" onClick={onClose} className="px-4 py-2 text-sm text-zinc-400 hover:text-zinc-200">Cancelar</button>
+            <button type="submit" className="px-4 py-2 rounded-lg bg-emerald-600 text-sm font-medium text-white hover:bg-emerald-500 transition-colors">Salvar</button>
+          </div>
+        </form>
+      </div>
+    </div>
   );
 }
 

@@ -286,6 +286,7 @@ export interface Database {
           category: string;
           total_amount: number;
           is_installment: boolean;
+          is_recurring: boolean;
           installments_count: number;
           installment_amount: number;
           purchase_date: string;
@@ -299,6 +300,7 @@ export interface Database {
           category: string;
           total_amount: number;
           is_installment?: boolean;
+          is_recurring?: boolean;
           installments_count?: number;
           installment_amount?: number;
           purchase_date: string;
@@ -312,6 +314,7 @@ export interface Database {
           category?: string;
           total_amount?: number;
           is_installment?: boolean;
+          is_recurring?: boolean;
           installments_count?: number;
           installment_amount?: number;
           purchase_date?: string;
@@ -522,6 +525,7 @@ export const PURCHASE_CATEGORIES = [
   "restaurante",
   "transporte",
   "assinatura",
+  "trabalho",
   "outro",
 ] as const;
 
@@ -537,6 +541,7 @@ export const PURCHASE_CATEGORY_LABELS: Record<PurchaseCategory, string> = {
   restaurante: "Restaurante",
   transporte: "Transporte",
   assinatura: "Assinatura",
+  trabalho: "Trabalho",
   outro: "Outro",
 };
 

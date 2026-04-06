@@ -128,3 +128,10 @@ create policy "users manage own bill_payments" on bill_payments
 alter table bank_transactions
   add constraint fk_bill_payment
   foreign key (bill_payment_id) references bill_payments(id) on delete set null;
+
+-- ============================================================
+-- MIGRATIONS — rodar separadamente se as tabelas já existem
+-- ============================================================
+
+-- Adicionar coluna is_recurring em card_purchases (se ainda não existir)
+alter table card_purchases add column if not exists is_recurring boolean not null default false;
