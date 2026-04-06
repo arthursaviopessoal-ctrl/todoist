@@ -215,17 +215,26 @@ export function KanbanBoard({ initialTasks, overdueTasks, projects, tags }: Kanb
                       {overdueTasks.length}
                     </span>
                   </div>
-                  <div className="flex flex-1 flex-col gap-2 p-2 overflow-y-auto">
-                    {overdueTasks.map((task, idx) => (
-                      <TaskCard
-                        key={task.id}
-                        task={task}
-                        index={idx}
-                        onComplete={handleComplete}
-                        onEdit={setEditingTask}
-                      />
-                    ))}
-                  </div>
+                  <Droppable droppableId="__overdue__" isDropDisabled>
+                    {(provided) => (
+                      <div
+                        ref={provided.innerRef}
+                        {...provided.droppableProps}
+                        className="flex flex-1 flex-col gap-2 p-2 overflow-y-auto"
+                      >
+                        {overdueTasks.map((task, idx) => (
+                          <TaskCard
+                            key={task.id}
+                            task={task}
+                            index={idx}
+                            onComplete={handleComplete}
+                            onEdit={setEditingTask}
+                          />
+                        ))}
+                        {provided.placeholder}
+                      </div>
+                    )}
+                  </Droppable>
                 </div>
               )}
               {groups.map(([laneId, group]) => (
