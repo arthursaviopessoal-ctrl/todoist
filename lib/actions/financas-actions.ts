@@ -271,6 +271,52 @@ export async function deleteBankTransaction(id: string, accountId: string, type:
   return { success: true };
 }
 
+/**
+ * Total outstanding balance for a card = sum of remaining installments across all purchases.
+ * This is what counts against the credit limit.
+ *
+ * For each purchase:
+ *  - Non-installment: full total_amount if not yet billed (purchase billing month >= current month)
+ *  - Installment: remaining_installments * installment_amount
+ *    remaining = total_installments - installments already billed before current month
+ */
+export async function getCardOutstandingBalance(cardId: string): Promise<number> {
+  const supabase = await createClient();
+  const db = supabase as any;
+
+  const { data: card } = await db
+    .from("credit_cards")
+    .select("best_purchase_day")
+    .eq("id", cardId)
+    .single();
+
+  if (!card) return 0;
+
+  const { data: purchases } = await db
+    .from("card_purchases")
+    .select("*")
+    .eq("card_id", cardId);
+
+  if (!purchases) return 0;
+
+  const now = new Date();
+  const currentMonth = now.getMonth() + 1;
+  const currentYear = now.getFullYear();
+
+  return (purchases as CardPurchase[]).reduce((sum, p) => {
+    const firstBilling = getBillingMonth(p.purchase_date, card.best_purchase_day);
+
+    // Months elapsed from first billing up to (not including) current month
+    const elapsed =
+      (currentYear - firstBilling.year) * 12 + (currentMonth - firstBilling.month);
+
+    const alreadyBilled = Math.max(0, Math.min(elapsed, p.installments_count));
+    const remaining = p.installments_count - alreadyBilled;
+
+    return sum + remaining * Number(p.installment_amount);
+  }, 0);
+}
+
 /** Total amount billed for a card in a given month (sum of installment_amount for each matching purchase) */
 export async function getCardMonthTotal(cardId: string, month: number, year: number): Promise<number> {
   const supabase = await createClient();

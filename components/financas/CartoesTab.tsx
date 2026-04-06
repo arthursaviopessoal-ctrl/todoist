@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Plus, CreditCard, Trash2, ChevronRight, X, Check } from "lucide-react";
 import {
   getCreditCardWithPurchases,
+  getCardOutstandingBalance,
   createCreditCard,
   deleteCreditCard,
   createCardPurchase,
@@ -325,20 +326,23 @@ function CardDetail({
   card,
   month,
   year,
+  outstanding,
   onBack,
   onRefresh,
 }: {
   card: CreditCardWithPurchases;
   month: number;
   year: number;
+  outstanding: number;
   onBack: () => void;
   onRefresh: () => void;
 }) {
   const [showPurchaseForm, setShowPurchaseForm] = useState(false);
   const [, startTransition] = useTransition();
 
-  const total = card.purchases.reduce((sum, p) => sum + Number(p.installment_amount), 0);
-  const usedPercent = Math.min((total / Number(card.limit_amount)) * 100, 100);
+  const monthTotal = card.purchases.reduce((sum, p) => sum + Number(p.installment_amount), 0);
+  const usedPercent = Math.min((outstanding / Number(card.limit_amount)) * 100, 100);
+  const available = Math.max(0, Number(card.limit_amount) - outstanding);
 
   const monthName = new Date(year, month - 1, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
 
@@ -370,7 +374,7 @@ function CardDetail({
             className="text-xs font-medium px-2.5 py-1 rounded-full"
             style={{ backgroundColor: card.color + "20", color: card.color }}
           >
-            {fmt(total)} usados
+            {fmt(available)} disponível
           </span>
         </div>
         <div className="w-full h-2 rounded-full bg-zinc-800 overflow-hidden">
@@ -380,7 +384,7 @@ function CardDetail({
           />
         </div>
         <div className="flex justify-between text-xs text-zinc-600 mt-1.5">
-          <span>{fmt(total)} de {fmt(Number(card.limit_amount))}</span>
+          <span>{fmt(outstanding)} comprometido de {fmt(Number(card.limit_amount))}</span>
           <span>{usedPercent.toFixed(0)}% usado</span>
         </div>
       </div>
@@ -407,7 +411,7 @@ function CardDetail({
           ))}
           <div className="flex justify-between items-center px-4 py-2.5 rounded-xl bg-zinc-800/60 mt-1">
             <span className="text-sm font-medium text-zinc-300">Total da fatura</span>
-            <span className="text-sm font-semibold text-zinc-100">{fmt(total)}</span>
+            <span className="text-sm font-semibold text-zinc-100">{fmt(monthTotal)}</span>
           </div>
         </div>
       )}
@@ -477,9 +481,25 @@ export function CartoesTab({ cards }: { cards: CreditCardType[] }) {
   const [month, setMonth] = useState(now.getMonth() + 1);
   const [year, setYear] = useState(now.getFullYear());
   const [selectedCard, setSelectedCard] = useState<CreditCardWithPurchases | null>(null);
+  const [selectedOutstanding, setSelectedOutstanding] = useState(0);
+  const [outstandingMap, setOutstandingMap] = useState<Record<string, number>>({});
   const [showForm, setShowForm] = useState(false);
   const [localCards, setLocalCards] = useState(cards);
   const [, startTransition] = useTransition();
+
+  // Load outstanding balances for all cards
+  function loadOutstandingBalances(cardList: CreditCardType[]) {
+    startTransition(async () => {
+      const map: Record<string, number> = {};
+      for (const c of cardList) {
+        map[c.id] = await getCardOutstandingBalance(c.id);
+      }
+      setOutstandingMap(map);
+    });
+  }
+
+  // Initial load
+  useState(() => { loadOutstandingBalances(cards); });
 
   function navigateMonth(dir: 1 | -1) {
     const d = new Date(year, month - 1 + dir, 1);
@@ -490,8 +510,13 @@ export function CartoesTab({ cards }: { cards: CreditCardType[] }) {
 
   function loadCard(id: string, m = month, y = year) {
     startTransition(async () => {
-      const data = await getCreditCardWithPurchases(id, m, y);
+      const [data, outstanding] = await Promise.all([
+        getCreditCardWithPurchases(id, m, y),
+        getCardOutstandingBalance(id),
+      ]);
       if (data) setSelectedCard(data);
+      setSelectedOutstanding(outstanding);
+      setOutstandingMap((prev) => ({ ...prev, [id]: outstanding }));
     });
   }
 
@@ -500,6 +525,7 @@ export function CartoesTab({ cards }: { cards: CreditCardType[] }) {
       const { getCreditCards } = await import("@/lib/actions/financas-actions");
       const data = await getCreditCards();
       setLocalCards(data);
+      loadOutstandingBalances(data);
     });
   }
 
@@ -518,6 +544,7 @@ export function CartoesTab({ cards }: { cards: CreditCardType[] }) {
         card={selectedCard}
         month={month}
         year={year}
+        outstanding={selectedOutstanding}
         onBack={() => setSelectedCard(null)}
         onRefresh={() => loadCard(selectedCard.id)}
       />
@@ -543,8 +570,7 @@ export function CartoesTab({ cards }: { cards: CreditCardType[] }) {
           <CardListItem
             key={card.id}
             card={card}
-            month={month}
-            year={year}
+            outstanding={outstandingMap[card.id] ?? 0}
             onSelect={() => loadCard(card.id)}
             onDelete={() => handleDeleteCard(card.id)}
           />
@@ -571,18 +597,18 @@ export function CartoesTab({ cards }: { cards: CreditCardType[] }) {
 
 function CardListItem({
   card,
-  month,
-  year,
+  outstanding,
   onSelect,
   onDelete,
 }: {
   card: CreditCardType;
-  month: number;
-  year: number;
+  outstanding: number;
   onSelect: () => void;
   onDelete: () => void;
 }) {
   const [confirm, setConfirm] = useState(false);
+  const usedPercent = Math.min((outstanding / Number(card.limit_amount)) * 100, 100);
+  const available = Math.max(0, Number(card.limit_amount) - outstanding);
 
   return (
     <div
@@ -590,17 +616,24 @@ function CardListItem({
       style={{ borderColor: card.color + "50", backgroundColor: card.color + "10" }}
       onClick={onSelect}
     >
-      <div className="flex items-start justify-between">
+      <div className="flex items-start justify-between mb-3">
         <div className="flex items-center gap-2">
           <CreditCard className="h-5 w-5" style={{ color: card.color }} />
           <span className="font-medium text-zinc-100">{card.name}</span>
         </div>
         <ChevronRight className="h-4 w-4 text-zinc-600" />
       </div>
-      <p className="text-xs text-zinc-500 mt-2">
-        Limite: {fmt(Number(card.limit_amount))}
-      </p>
-      <p className="text-xs text-zinc-600">
+      <div className="w-full h-1.5 rounded-full bg-zinc-800 overflow-hidden mb-1.5">
+        <div
+          className="h-full rounded-full"
+          style={{ width: `${usedPercent}%`, backgroundColor: usedPercent > 80 ? "#ef4444" : card.color }}
+        />
+      </div>
+      <div className="flex justify-between text-xs mb-1">
+        <span className="text-zinc-500">{fmt(available)} disponível</span>
+        <span className="text-zinc-600">{usedPercent.toFixed(0)}%</span>
+      </div>
+      <p className="text-xs text-zinc-700">
         Vence dia {card.due_day} · Melhor até dia {card.best_purchase_day}
       </p>
 
