@@ -19,6 +19,7 @@ import {
   Repeat2,
   Home,
   List,
+  Wallet,
 } from "lucide-react";
 import { useState, useTransition, useEffect } from "react";
 import { DragDropContext, Droppable, Draggable, type DropResult } from "@hello-pangea/dnd";
@@ -41,6 +42,7 @@ const navItems = [
   { href: "/habitos", icon: Repeat2, label: "Hábitos" },
   { href: "/metas", icon: Target, label: "Metas" },
   { href: "/listas", icon: List, label: "Listas" },
+  { href: "/financas", icon: Wallet, label: "Finanças" },
   { href: "/analytics", icon: BarChart2, label: "Análises" },
 ];
 
