@@ -10,7 +10,6 @@ import {
   CartesianGrid,
   Tooltip,
   ReferenceLine,
-  type TooltipProps,
 } from "recharts";
 import { getTimelineData, type MonthData } from "@/lib/actions/financas-actions";
 import { PURCHASE_CATEGORY_LABELS, type PurchaseCategory } from "@/types/database";
@@ -34,7 +33,8 @@ function fmt(value: number) {
   return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
-function CustomTooltip({ active, payload, label }: TooltipProps<number, string>) {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function CustomTooltip({ active, payload, label }: { active?: boolean; payload?: any[]; label?: string }) {
   if (!active || !payload?.length) return null;
 
   const data = payload[0]?.payload as MonthData & { filteredTotal: number };
