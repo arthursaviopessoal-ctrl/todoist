@@ -469,3 +469,77 @@ export async function unpayBill(billId: string, month: number, year: number) {
   revalidatePath("/financas");
   return { success: true };
 }
+
+// ─── Timeline ─────────────────────────────────────────────────────────────────
+
+export interface MonthData {
+  month: number;
+  year: number;
+  label: string;
+  total: number;
+  byCategory: Record<string, number>;
+  isProjection: boolean;
+}
+
+/** Build spending data for N months centered around today */
+export async function getTimelineData(monthsBack: number, monthsAhead: number): Promise<MonthData[]> {
+  const supabase = await createClient();
+  const db = supabase as any;
+
+  const now = new Date();
+  const currentMonth = now.getMonth() + 1;
+  const currentYear = now.getFullYear();
+
+  const [{ data: allBills }, { data: allPurchases }, { data: allCards }] = await Promise.all([
+    db.from("bills").select("*").eq("is_active", true),
+    db.from("card_purchases").select("*"),
+    db.from("credit_cards").select("id, best_purchase_day"),
+  ]);
+
+  const bills: Bill[] = allBills ?? [];
+  const purchases: CardPurchase[] = allPurchases ?? [];
+  const cards: Pick<CreditCard, "id" | "best_purchase_day">[] = allCards ?? [];
+
+  const cardBestDayMap = new Map(cards.map((c) => [c.id, c.best_purchase_day]));
+
+  const result: MonthData[] = [];
+
+  for (let i = -monthsBack; i <= monthsAhead; i++) {
+    const date = new Date(currentYear, currentMonth - 1 + i, 1);
+    const m = date.getMonth() + 1;
+    const y = date.getFullYear();
+    const isProjection = y > currentYear || (y === currentYear && m > currentMonth);
+
+    const byCategory: Record<string, number> = {};
+
+    for (const bill of bills) {
+      if (!billAppearsInMonth(bill, m, y)) continue;
+
+      let amount = Number(bill.amount);
+
+      if (bill.card_id) {
+        const bestDay = cardBestDayMap.get(bill.card_id) ?? 10;
+        amount = purchases
+          .filter((p) => p.card_id === bill.card_id)
+          .filter((p) => {
+            const months = getInstallmentMonths(p.purchase_date, bestDay, p.installments_count);
+            return months.some((bm) => bm.month === m && bm.year === y);
+          })
+          .reduce((sum, p) => sum + Number(p.installment_amount), 0);
+      }
+
+      const cat = bill.category ?? "outro";
+      byCategory[cat] = (byCategory[cat] ?? 0) + amount;
+    }
+
+    const total = Object.values(byCategory).reduce((s, v) => s + v, 0);
+
+    const label = date.toLocaleDateString("pt-BR", { month: "short", year: "2-digit" })
+      .replace(". de ", "/")
+      .replace(".", "");
+
+    result.push({ month: m, year: y, label, total, byCategory, isProjection });
+  }
+
+  return result;
+}
