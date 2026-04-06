@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { CreditCard, Landmark, FileText, TrendingUp } from "lucide-react";
 import { CartoesTab } from "./CartoesTab";
-import type { CreditCard as CreditCardType } from "@/types/database";
+import { ContasTab } from "./ContasTab";
+import type { CreditCard as CreditCardType, BankAccount } from "@/types/database";
 
 type Tab = "cartoes" | "contas" | "faturas" | "timeline";
 
@@ -16,9 +17,10 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
 
 interface FinancasViewProps {
   cards: CreditCardType[];
+  accounts: BankAccount[];
 }
 
-export function FinancasView({ cards }: FinancasViewProps) {
+export function FinancasView({ cards, accounts }: FinancasViewProps) {
   const [activeTab, setActiveTab] = useState<Tab>("cartoes");
 
   return (
@@ -51,7 +53,7 @@ export function FinancasView({ cards }: FinancasViewProps) {
       {/* Content */}
       <div className="flex-1 overflow-y-auto p-6">
         {activeTab === "cartoes" && <CartoesTab cards={cards} />}
-        {activeTab === "contas" && <PlaceholderTab icon={Landmark} label="Contas bancárias" phase={3} />}
+        {activeTab === "contas" && <ContasTab accounts={accounts} />}
         {activeTab === "faturas" && <PlaceholderTab icon={FileText} label="Contas a vencer" phase={4} />}
         {activeTab === "timeline" && <PlaceholderTab icon={TrendingUp} label="Linha do tempo de gastos" phase={5} />}
       </div>

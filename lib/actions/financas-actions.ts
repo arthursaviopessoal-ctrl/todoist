@@ -149,6 +149,128 @@ export async function deleteCardPurchase(id: string) {
   return { success: true };
 }
 
+// ─── Bank Accounts ────────────────────────────────────────────────────────────
+
+export async function getBankAccounts() {
+  const supabase = await createClient();
+  const db = supabase as any;
+  const { data } = await db
+    .from("bank_accounts")
+    .select("*")
+    .order("created_at", { ascending: true });
+  return (data ?? []) as import("@/types/database").BankAccount[];
+}
+
+export async function createBankAccount(data: {
+  name: string;
+  bank_name: string;
+  checking_balance: number;
+  investment_balance: number;
+  color: string;
+}) {
+  const supabase = await createClient();
+  const db = supabase as any;
+  const { error } = await db.from("bank_accounts").insert(data);
+  if (error) return { error: error.message };
+  revalidatePath("/financas");
+  return { success: true };
+}
+
+export async function updateBankAccount(
+  id: string,
+  data: Partial<{
+    name: string;
+    bank_name: string;
+    checking_balance: number;
+    investment_balance: number;
+    color: string;
+  }>
+) {
+  const supabase = await createClient();
+  const db = supabase as any;
+  const { error } = await db.from("bank_accounts").update(data).eq("id", id);
+  if (error) return { error: error.message };
+  revalidatePath("/financas");
+  return { success: true };
+}
+
+export async function deleteBankAccount(id: string) {
+  const supabase = await createClient();
+  const db = supabase as any;
+  await db.from("bank_accounts").delete().eq("id", id);
+  revalidatePath("/financas");
+  return { success: true };
+}
+
+export async function getBankTransactions(accountId: string) {
+  const supabase = await createClient();
+  const db = supabase as any;
+  const { data } = await db
+    .from("bank_transactions")
+    .select("*")
+    .eq("account_id", accountId)
+    .order("date", { ascending: false })
+    .limit(50);
+  return (data ?? []) as import("@/types/database").BankTransaction[];
+}
+
+export async function createBankTransaction(data: {
+  account_id: string;
+  type: "in" | "out";
+  amount: number;
+  description: string;
+  date: string;
+}) {
+  const supabase = await createClient();
+  const db = supabase as any;
+
+  const { error: txError } = await db.from("bank_transactions").insert(data);
+  if (txError) return { error: txError.message };
+
+  // Update checking_balance
+  const { data: account } = await db
+    .from("bank_accounts")
+    .select("checking_balance")
+    .eq("id", data.account_id)
+    .single();
+
+  if (account) {
+    const delta = data.type === "in" ? data.amount : -data.amount;
+    await db
+      .from("bank_accounts")
+      .update({ checking_balance: Number(account.checking_balance) + delta })
+      .eq("id", data.account_id);
+  }
+
+  revalidatePath("/financas");
+  return { success: true };
+}
+
+export async function deleteBankTransaction(id: string, accountId: string, type: "in" | "out", amount: number) {
+  const supabase = await createClient();
+  const db = supabase as any;
+
+  await db.from("bank_transactions").delete().eq("id", id);
+
+  // Reverse the balance effect
+  const { data: account } = await db
+    .from("bank_accounts")
+    .select("checking_balance")
+    .eq("id", accountId)
+    .single();
+
+  if (account) {
+    const delta = type === "in" ? -amount : amount;
+    await db
+      .from("bank_accounts")
+      .update({ checking_balance: Number(account.checking_balance) + delta })
+      .eq("id", accountId);
+  }
+
+  revalidatePath("/financas");
+  return { success: true };
+}
+
 /** Total amount billed for a card in a given month (sum of installment_amount for each matching purchase) */
 export async function getCardMonthTotal(cardId: string, month: number, year: number): Promise<number> {
   const supabase = await createClient();
