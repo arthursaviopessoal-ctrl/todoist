@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, useEffect } from "react";
 import { Plus, CreditCard, Trash2, ChevronRight, X, Check } from "lucide-react";
 import {
   getCreditCardWithPurchases,
@@ -499,7 +499,7 @@ export function CartoesTab({ cards }: { cards: CreditCardType[] }) {
   }
 
   // Initial load
-  useState(() => { loadOutstandingBalances(cards); });
+  useEffect(() => { loadOutstandingBalances(cards); }, []);
 
   function navigateMonth(dir: 1 | -1) {
     const d = new Date(year, month - 1 + dir, 1);
