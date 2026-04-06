@@ -21,8 +21,8 @@ type FilterMode = "none" | "project" | "date" | "p1" | "p2" | "p3";
 const COLUMN_ORDER = [
   "Sucesso Extremo",
   "Lista do Sucesso",
-  "Criativo",
-  "Operacional",
+  "Trabalho Criativo",
+  "Trabalho Operacional",
   "Faço depois",
 ];
 
