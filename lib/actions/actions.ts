@@ -334,6 +334,24 @@ export async function updateTaskDate(id: string, execution_date: string | null) 
   return { success: true };
 }
 
+export async function getOverdueTasks(): Promise<TaskWithTags[]> {
+  const supabase = await createClient();
+  const db = supabase as any;
+  const today = brazilDateStr();
+
+  const { data: tasks } = await db
+    .from("tasks")
+    .select(`*, project:projects(*), task_tags(tag:tags(*))`)
+    .lt("execution_date", today)
+    .eq("is_completed", false)
+    .order("execution_date", { ascending: true });
+
+  return (tasks ?? []).map((t: any) => ({
+    ...t,
+    tags: (t.task_tags ?? []).map((tt: any) => tt.tag),
+  })) as TaskWithTags[];
+}
+
 export async function getTodayTasks(): Promise<TaskWithTags[]> {
   const supabase = await createClient();
   const db = supabase as any;

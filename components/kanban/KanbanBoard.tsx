@@ -11,6 +11,7 @@ import type { TaskWithTags, Project, Tag } from "@/types/database";
 
 interface KanbanBoardProps {
   initialTasks: TaskWithTags[];
+  overdueTasks: TaskWithTags[];
   projects: Project[];
   tags: Tag[];
 }
@@ -97,7 +98,7 @@ const FILTER_LABELS: Record<FilterMode, string> = {
 
 const FILTER_OPTIONS: FilterMode[] = ["none", "project", "date", "p1", "p2", "p3"];
 
-export function KanbanBoard({ initialTasks, projects, tags }: KanbanBoardProps) {
+export function KanbanBoard({ initialTasks, overdueTasks, projects, tags }: KanbanBoardProps) {
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingTask, setEditingTask] = useState<TaskWithTags | null>(null);
   const [filter, setFilter] = useState<FilterMode>("none");
@@ -205,6 +206,28 @@ export function KanbanBoard({ initialTasks, projects, tags }: KanbanBoardProps) 
         ) : (
           <DragDropContext onDragEnd={handleDragEnd}>
             <div className="flex gap-4 h-full min-h-[400px]">
+              {overdueTasks.length > 0 && (
+                <div className="flex w-72 flex-shrink-0 flex-col rounded-xl border border-red-800/60 bg-red-950/20">
+                  <div className="flex items-center gap-2 border-b border-red-800/60 px-3 py-2.5">
+                    <span className="h-2 w-2 rounded-full flex-shrink-0 bg-red-500" />
+                    <span className="text-sm font-medium text-red-400 truncate">Atrasadas</span>
+                    <span className="ml-auto text-xs text-red-600 bg-red-950 rounded-full px-1.5 py-0.5">
+                      {overdueTasks.length}
+                    </span>
+                  </div>
+                  <div className="flex flex-1 flex-col gap-2 p-2 overflow-y-auto">
+                    {overdueTasks.map((task, idx) => (
+                      <TaskCard
+                        key={task.id}
+                        task={task}
+                        index={idx}
+                        onComplete={handleComplete}
+                        onEdit={setEditingTask}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
               {groups.map(([laneId, group]) => (
                 <div
                   key={laneId}
