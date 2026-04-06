@@ -1,0 +1,629 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { Plus, CreditCard, Trash2, ChevronRight, X, Check } from "lucide-react";
+import {
+  getCreditCardWithPurchases,
+  createCreditCard,
+  deleteCreditCard,
+  createCardPurchase,
+  deleteCardPurchase,
+} from "@/lib/actions/financas-actions";
+import type { CreditCard as CreditCardType, CreditCardWithPurchases, CardPurchase } from "@/types/database";
+import { PURCHASE_CATEGORY_LABELS, PURCHASE_CATEGORIES } from "@/types/database";
+
+const CARD_COLORS = [
+  "#10b981", "#3b82f6", "#f59e0b", "#ef4444",
+  "#8b5cf6", "#f97316", "#ec4899", "#06b6d4",
+];
+
+function fmt(value: number) {
+  return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
+// ─── Card Form ────────────────────────────────────────────────────────────────
+
+function CardForm({ onClose, onSave }: { onClose: () => void; onSave: () => void }) {
+  const [, startTransition] = useTransition();
+  const [form, setForm] = useState({
+    name: "",
+    limit_amount: "",
+    best_purchase_day: "",
+    due_day: "",
+    color: CARD_COLORS[0],
+  });
+
+  function set(key: string, value: string) {
+    setForm((f) => ({ ...f, [key]: value }));
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    startTransition(async () => {
+      await createCreditCard({
+        name: form.name,
+        limit_amount: parseFloat(form.limit_amount),
+        best_purchase_day: parseInt(form.best_purchase_day),
+        due_day: parseInt(form.due_day),
+        color: form.color,
+      });
+      onSave();
+      onClose();
+    });
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+      <div className="w-full max-w-md rounded-2xl border border-zinc-700 bg-zinc-900 p-6 shadow-2xl">
+        <div className="flex items-center justify-between mb-5">
+          <h3 className="text-base font-semibold text-zinc-100">Novo cartão</h3>
+          <button onClick={onClose} className="text-zinc-500 hover:text-zinc-300">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <div>
+            <label className="text-xs text-zinc-400 mb-1 block">Nome do cartão</label>
+            <input
+              required
+              value={form.name}
+              onChange={(e) => set("name", e.target.value)}
+              placeholder="Ex: Nubank, Inter..."
+              className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500"
+            />
+          </div>
+          <div>
+            <label className="text-xs text-zinc-400 mb-1 block">Limite (R$)</label>
+            <input
+              required
+              type="number"
+              min="0"
+              step="0.01"
+              value={form.limit_amount}
+              onChange={(e) => set("limit_amount", e.target.value)}
+              placeholder="5000.00"
+              className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs text-zinc-400 mb-1 block">Melhor dia de compra</label>
+              <input
+                required
+                type="number"
+                min="1"
+                max="31"
+                value={form.best_purchase_day}
+                onChange={(e) => set("best_purchase_day", e.target.value)}
+                placeholder="10"
+                className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500"
+              />
+            </div>
+            <div>
+              <label className="text-xs text-zinc-400 mb-1 block">Dia de vencimento</label>
+              <input
+                required
+                type="number"
+                min="1"
+                max="31"
+                value={form.due_day}
+                onChange={(e) => set("due_day", e.target.value)}
+                placeholder="17"
+                className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="text-xs text-zinc-400 mb-1 block">Cor</label>
+            <div className="flex gap-2 flex-wrap">
+              {CARD_COLORS.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => set("color", c)}
+                  className="h-7 w-7 rounded-full border-2 transition-all"
+                  style={{
+                    backgroundColor: c,
+                    borderColor: form.color === c ? "#fff" : "transparent",
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 mt-1">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-sm text-zinc-400 hover:text-zinc-200 transition-colors"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-lg bg-emerald-600 text-sm font-medium text-white hover:bg-emerald-500 transition-colors"
+            >
+              Salvar
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ─── Purchase Form ────────────────────────────────────────────────────────────
+
+function PurchaseForm({ cardId, onClose, onSave }: { cardId: string; onClose: () => void; onSave: () => void }) {
+  const [, startTransition] = useTransition();
+  const [form, setForm] = useState({
+    name: "",
+    place: "",
+    category: "outro",
+    total_amount: "",
+    is_installment: false,
+    installments_count: "1",
+    purchase_date: new Date().toISOString().slice(0, 10),
+  });
+
+  function set(key: string, value: string | boolean) {
+    setForm((f) => ({ ...f, [key]: value }));
+  }
+
+  const installmentAmount = form.total_amount
+    ? parseFloat(form.total_amount) / Math.max(parseInt(form.installments_count) || 1, 1)
+    : 0;
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const count = form.is_installment ? parseInt(form.installments_count) : 1;
+    startTransition(async () => {
+      await createCardPurchase({
+        card_id: cardId,
+        name: form.name,
+        place: form.place || undefined,
+        category: form.category,
+        total_amount: parseFloat(form.total_amount),
+        is_installment: form.is_installment,
+        installments_count: count,
+        installment_amount: parseFloat(form.total_amount) / count,
+        purchase_date: form.purchase_date,
+      });
+      onSave();
+      onClose();
+    });
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+      <div className="w-full max-w-md rounded-2xl border border-zinc-700 bg-zinc-900 p-6 shadow-2xl">
+        <div className="flex items-center justify-between mb-5">
+          <h3 className="text-base font-semibold text-zinc-100">Nova compra</h3>
+          <button onClick={onClose} className="text-zinc-500 hover:text-zinc-300">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <div>
+            <label className="text-xs text-zinc-400 mb-1 block">Nome da compra</label>
+            <input
+              required
+              value={form.name}
+              onChange={(e) => set("name", e.target.value)}
+              placeholder="Ex: Mercado Livre..."
+              className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs text-zinc-400 mb-1 block">Local (opcional)</label>
+              <input
+                value={form.place}
+                onChange={(e) => set("place", e.target.value)}
+                placeholder="Loja, site..."
+                className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500"
+              />
+            </div>
+            <div>
+              <label className="text-xs text-zinc-400 mb-1 block">Categoria</label>
+              <select
+                value={form.category}
+                onChange={(e) => set("category", e.target.value)}
+                className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500"
+              >
+                {PURCHASE_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>{PURCHASE_CATEGORY_LABELS[c]}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs text-zinc-400 mb-1 block">Valor total (R$)</label>
+              <input
+                required
+                type="number"
+                min="0"
+                step="0.01"
+                value={form.total_amount}
+                onChange={(e) => set("total_amount", e.target.value)}
+                placeholder="0.00"
+                className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500"
+              />
+            </div>
+            <div>
+              <label className="text-xs text-zinc-400 mb-1 block">Data da compra</label>
+              <input
+                required
+                type="date"
+                value={form.purchase_date}
+                onChange={(e) => set("purchase_date", e.target.value)}
+                className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="flex items-center gap-2 cursor-pointer select-none">
+              <div
+                onClick={() => set("is_installment", !form.is_installment)}
+                className={[
+                  "w-10 h-5 rounded-full transition-colors relative",
+                  form.is_installment ? "bg-emerald-600" : "bg-zinc-700",
+                ].join(" ")}
+              >
+                <span
+                  className={[
+                    "absolute top-0.5 h-4 w-4 rounded-full bg-white transition-transform",
+                    form.is_installment ? "translate-x-5" : "translate-x-0.5",
+                  ].join(" ")}
+                />
+              </div>
+              <span className="text-sm text-zinc-300">Parcelado</span>
+            </label>
+          </div>
+          {form.is_installment && (
+            <div>
+              <label className="text-xs text-zinc-400 mb-1 block">Número de parcelas</label>
+              <input
+                type="number"
+                min="2"
+                max="48"
+                value={form.installments_count}
+                onChange={(e) => set("installments_count", e.target.value)}
+                className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500"
+              />
+              {installmentAmount > 0 && (
+                <p className="text-xs text-zinc-500 mt-1">
+                  {form.installments_count}x de {fmt(installmentAmount)}
+                </p>
+              )}
+            </div>
+          )}
+          <div className="flex justify-end gap-2 mt-1">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-sm text-zinc-400 hover:text-zinc-200 transition-colors"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-lg bg-emerald-600 text-sm font-medium text-white hover:bg-emerald-500 transition-colors"
+            >
+              Adicionar
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ─── Card Detail ──────────────────────────────────────────────────────────────
+
+function CardDetail({
+  card,
+  month,
+  year,
+  onBack,
+  onRefresh,
+}: {
+  card: CreditCardWithPurchases;
+  month: number;
+  year: number;
+  onBack: () => void;
+  onRefresh: () => void;
+}) {
+  const [showPurchaseForm, setShowPurchaseForm] = useState(false);
+  const [, startTransition] = useTransition();
+
+  const total = card.purchases.reduce((sum, p) => sum + Number(p.installment_amount), 0);
+  const usedPercent = Math.min((total / Number(card.limit_amount)) * 100, 100);
+
+  const monthName = new Date(year, month - 1, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+
+  function handleDelete(id: string) {
+    startTransition(async () => {
+      await deleteCardPurchase(id);
+      onRefresh();
+    });
+  }
+
+  return (
+    <div>
+      <button
+        onClick={onBack}
+        className="flex items-center gap-1 text-sm text-zinc-500 hover:text-zinc-300 mb-4 transition-colors"
+      >
+        ← Voltar
+      </button>
+
+      <div className="rounded-2xl border border-zinc-800 p-5 mb-6" style={{ borderColor: card.color + "40" }}>
+        <div className="flex items-center justify-between mb-3">
+          <div>
+            <h3 className="font-semibold text-zinc-100">{card.name}</h3>
+            <p className="text-xs text-zinc-500 mt-0.5">
+              Melhor compra até dia {card.best_purchase_day} · Vence dia {card.due_day}
+            </p>
+          </div>
+          <span
+            className="text-xs font-medium px-2.5 py-1 rounded-full"
+            style={{ backgroundColor: card.color + "20", color: card.color }}
+          >
+            {fmt(total)} usados
+          </span>
+        </div>
+        <div className="w-full h-2 rounded-full bg-zinc-800 overflow-hidden">
+          <div
+            className="h-full rounded-full transition-all"
+            style={{ width: `${usedPercent}%`, backgroundColor: usedPercent > 80 ? "#ef4444" : card.color }}
+          />
+        </div>
+        <div className="flex justify-between text-xs text-zinc-600 mt-1.5">
+          <span>{fmt(total)} de {fmt(Number(card.limit_amount))}</span>
+          <span>{usedPercent.toFixed(0)}% usado</span>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between mb-3">
+        <h4 className="text-sm font-medium text-zinc-300 capitalize">{monthName}</h4>
+        <button
+          onClick={() => setShowPurchaseForm(true)}
+          className="flex items-center gap-1.5 rounded-lg border border-emerald-700 bg-emerald-600/20 px-3 py-1.5 text-xs font-medium text-emerald-400 hover:bg-emerald-600/30 transition-colors"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          Nova compra
+        </button>
+      </div>
+
+      {card.purchases.length === 0 ? (
+        <div className="flex flex-col items-center justify-center h-40 text-center">
+          <p className="text-zinc-500 text-sm">Nenhuma compra neste mês.</p>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-2">
+          {card.purchases.map((p) => (
+            <PurchaseRow key={p.id} purchase={p} onDelete={handleDelete} />
+          ))}
+          <div className="flex justify-between items-center px-4 py-2.5 rounded-xl bg-zinc-800/60 mt-1">
+            <span className="text-sm font-medium text-zinc-300">Total da fatura</span>
+            <span className="text-sm font-semibold text-zinc-100">{fmt(total)}</span>
+          </div>
+        </div>
+      )}
+
+      {showPurchaseForm && (
+        <PurchaseForm
+          cardId={card.id}
+          onClose={() => setShowPurchaseForm(false)}
+          onSave={onRefresh}
+        />
+      )}
+    </div>
+  );
+}
+
+function PurchaseRow({ purchase: p, onDelete }: { purchase: CardPurchase; onDelete: (id: string) => void }) {
+  const [confirm, setConfirm] = useState(false);
+  const categoryLabel = PURCHASE_CATEGORY_LABELS[p.category as keyof typeof PURCHASE_CATEGORY_LABELS] ?? p.category;
+  const dateStr = new Date(p.purchase_date + "T00:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+
+  return (
+    <div className="group flex items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3">
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2">
+          <p className="text-sm font-medium text-zinc-100 truncate">{p.name}</p>
+          {p.is_installment && (
+            <span className="text-xs text-zinc-500 flex-shrink-0">
+              {p.installments_count}x
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-2 mt-0.5">
+          <span className="text-xs text-zinc-600">{categoryLabel}</span>
+          {p.place && <span className="text-xs text-zinc-700">· {p.place}</span>}
+          <span className="text-xs text-zinc-700">· {dateStr}</span>
+        </div>
+      </div>
+      <span className="text-sm font-medium text-zinc-200 flex-shrink-0">
+        {fmt(Number(p.installment_amount))}
+        {p.is_installment && <span className="text-xs text-zinc-500 ml-1">/parc.</span>}
+      </span>
+      {confirm ? (
+        <div className="flex items-center gap-1">
+          <button onClick={() => onDelete(p.id)} className="text-red-400 hover:text-red-300 p-1">
+            <Check className="h-4 w-4" />
+          </button>
+          <button onClick={() => setConfirm(false)} className="text-zinc-500 hover:text-zinc-300 p-1">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      ) : (
+        <button
+          onClick={() => setConfirm(true)}
+          className="opacity-0 group-hover:opacity-100 text-zinc-600 hover:text-red-400 transition-all p-1"
+        >
+          <Trash2 className="h-4 w-4" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+// ─── Main Tab ─────────────────────────────────────────────────────────────────
+
+export function CartoesTab({ cards }: { cards: CreditCardType[] }) {
+  const now = new Date();
+  const [month, setMonth] = useState(now.getMonth() + 1);
+  const [year, setYear] = useState(now.getFullYear());
+  const [selectedCard, setSelectedCard] = useState<CreditCardWithPurchases | null>(null);
+  const [showForm, setShowForm] = useState(false);
+  const [localCards, setLocalCards] = useState(cards);
+  const [, startTransition] = useTransition();
+
+  function navigateMonth(dir: 1 | -1) {
+    const d = new Date(year, month - 1 + dir, 1);
+    setMonth(d.getMonth() + 1);
+    setYear(d.getFullYear());
+    if (selectedCard) loadCard(selectedCard.id, d.getMonth() + 1, d.getFullYear());
+  }
+
+  function loadCard(id: string, m = month, y = year) {
+    startTransition(async () => {
+      const data = await getCreditCardWithPurchases(id, m, y);
+      if (data) setSelectedCard(data);
+    });
+  }
+
+  function refreshCards() {
+    startTransition(async () => {
+      const { getCreditCards } = await import("@/lib/actions/financas-actions");
+      const data = await getCreditCards();
+      setLocalCards(data);
+    });
+  }
+
+  function handleDeleteCard(id: string) {
+    startTransition(async () => {
+      await deleteCreditCard(id);
+      refreshCards();
+    });
+  }
+
+  const monthName = new Date(year, month - 1, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+
+  if (selectedCard) {
+    return (
+      <CardDetail
+        card={selectedCard}
+        month={month}
+        year={year}
+        onBack={() => setSelectedCard(null)}
+        onRefresh={() => loadCard(selectedCard.id)}
+      />
+    );
+  }
+
+  return (
+    <div>
+      {/* Month navigator */}
+      <div className="flex items-center justify-between mb-6">
+        <button onClick={() => navigateMonth(-1)} className="text-zinc-500 hover:text-zinc-200 px-2 py-1 rounded-lg hover:bg-zinc-800 transition-colors">
+          ←
+        </button>
+        <span className="text-sm font-medium text-zinc-300 capitalize">{monthName}</span>
+        <button onClick={() => navigateMonth(1)} className="text-zinc-500 hover:text-zinc-200 px-2 py-1 rounded-lg hover:bg-zinc-800 transition-colors">
+          →
+        </button>
+      </div>
+
+      {/* Card list */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {localCards.map((card) => (
+          <CardListItem
+            key={card.id}
+            card={card}
+            month={month}
+            year={year}
+            onSelect={() => loadCard(card.id)}
+            onDelete={() => handleDeleteCard(card.id)}
+          />
+        ))}
+
+        <button
+          onClick={() => setShowForm(true)}
+          className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-zinc-700 p-6 text-zinc-600 hover:border-zinc-500 hover:text-zinc-400 transition-colors min-h-[120px]"
+        >
+          <Plus className="h-6 w-6" />
+          <span className="text-sm">Novo cartão</span>
+        </button>
+      </div>
+
+      {showForm && (
+        <CardForm
+          onClose={() => setShowForm(false)}
+          onSave={refreshCards}
+        />
+      )}
+    </div>
+  );
+}
+
+function CardListItem({
+  card,
+  month,
+  year,
+  onSelect,
+  onDelete,
+}: {
+  card: CreditCardType;
+  month: number;
+  year: number;
+  onSelect: () => void;
+  onDelete: () => void;
+}) {
+  const [confirm, setConfirm] = useState(false);
+
+  return (
+    <div
+      className="relative group rounded-2xl border p-5 cursor-pointer hover:opacity-90 transition-opacity"
+      style={{ borderColor: card.color + "50", backgroundColor: card.color + "10" }}
+      onClick={onSelect}
+    >
+      <div className="flex items-start justify-between">
+        <div className="flex items-center gap-2">
+          <CreditCard className="h-5 w-5" style={{ color: card.color }} />
+          <span className="font-medium text-zinc-100">{card.name}</span>
+        </div>
+        <ChevronRight className="h-4 w-4 text-zinc-600" />
+      </div>
+      <p className="text-xs text-zinc-500 mt-2">
+        Limite: {fmt(Number(card.limit_amount))}
+      </p>
+      <p className="text-xs text-zinc-600">
+        Vence dia {card.due_day} · Melhor até dia {card.best_purchase_day}
+      </p>
+
+      {confirm ? (
+        <div
+          className="absolute bottom-3 right-3 flex items-center gap-1"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button onClick={onDelete} className="text-red-400 hover:text-red-300 p-1">
+            <Check className="h-4 w-4" />
+          </button>
+          <button onClick={() => setConfirm(false)} className="text-zinc-500 p-1">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      ) : (
+        <button
+          onClick={(e) => { e.stopPropagation(); setConfirm(true); }}
+          className="absolute bottom-3 right-3 opacity-0 group-hover:opacity-100 text-zinc-600 hover:text-red-400 transition-all p-1"
+        >
+          <Trash2 className="h-4 w-4" />
+        </button>
+      )}
+    </div>
+  );
+}

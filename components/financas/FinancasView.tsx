@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { CreditCard, Landmark, FileText, TrendingUp } from "lucide-react";
+import { CartoesTab } from "./CartoesTab";
+import type { CreditCard as CreditCardType } from "@/types/database";
 
 type Tab = "cartoes" | "contas" | "faturas" | "timeline";
 
@@ -12,7 +14,11 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "timeline", label: "Linha do Tempo", icon: TrendingUp },
 ];
 
-export function FinancasView() {
+interface FinancasViewProps {
+  cards: CreditCardType[];
+}
+
+export function FinancasView({ cards }: FinancasViewProps) {
   const [activeTab, setActiveTab] = useState<Tab>("cartoes");
 
   return (
@@ -44,51 +50,21 @@ export function FinancasView() {
 
       {/* Content */}
       <div className="flex-1 overflow-y-auto p-6">
-        {activeTab === "cartoes" && <CartoesTab />}
-        {activeTab === "contas" && <ContasTab />}
-        {activeTab === "faturas" && <FaturasTab />}
-        {activeTab === "timeline" && <TimelineTabs />}
+        {activeTab === "cartoes" && <CartoesTab cards={cards} />}
+        {activeTab === "contas" && <PlaceholderTab icon={Landmark} label="Contas bancárias" phase={3} />}
+        {activeTab === "faturas" && <PlaceholderTab icon={FileText} label="Contas a vencer" phase={4} />}
+        {activeTab === "timeline" && <PlaceholderTab icon={TrendingUp} label="Linha do tempo de gastos" phase={5} />}
       </div>
     </div>
   );
 }
 
-function CartoesTab() {
+function PlaceholderTab({ icon: Icon, label, phase }: { icon: React.ElementType; label: string; phase: number }) {
   return (
     <div className="flex flex-col items-center justify-center h-64 text-center">
-      <CreditCard className="h-10 w-10 text-zinc-700 mb-3" />
-      <p className="text-zinc-400 font-medium">Cartões de crédito</p>
-      <p className="text-sm text-zinc-600 mt-1">Em breve — Fase 2</p>
-    </div>
-  );
-}
-
-function ContasTab() {
-  return (
-    <div className="flex flex-col items-center justify-center h-64 text-center">
-      <Landmark className="h-10 w-10 text-zinc-700 mb-3" />
-      <p className="text-zinc-400 font-medium">Contas bancárias</p>
-      <p className="text-sm text-zinc-600 mt-1">Em breve — Fase 3</p>
-    </div>
-  );
-}
-
-function FaturasTab() {
-  return (
-    <div className="flex flex-col items-center justify-center h-64 text-center">
-      <FileText className="h-10 w-10 text-zinc-700 mb-3" />
-      <p className="text-zinc-400 font-medium">Contas a vencer</p>
-      <p className="text-sm text-zinc-600 mt-1">Em breve — Fase 4</p>
-    </div>
-  );
-}
-
-function TimelineTabs() {
-  return (
-    <div className="flex flex-col items-center justify-center h-64 text-center">
-      <TrendingUp className="h-10 w-10 text-zinc-700 mb-3" />
-      <p className="text-zinc-400 font-medium">Linha do tempo de gastos</p>
-      <p className="text-sm text-zinc-600 mt-1">Em breve — Fase 5</p>
+      <Icon className="h-10 w-10 text-zinc-700 mb-3" />
+      <p className="text-zinc-400 font-medium">{label}</p>
+      <p className="text-sm text-zinc-600 mt-1">Em breve — Fase {phase}</p>
     </div>
   );
 }
