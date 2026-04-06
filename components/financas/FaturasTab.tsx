@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, useEffect, useCallback } from "react";
 import { Plus, X, Check, Trash2, CreditCard, CheckCircle2, Circle } from "lucide-react";
 import {
   getBillsForMonth,
+  getCardMonthTotal,
   createBill,
   deleteBill,
   payBill,
@@ -353,17 +354,16 @@ export function FaturasTab({
   const [year, setYear] = useState(now.getFullYear());
   const [bills, setBills] = useState<BillWithPayments[]>([]);
   const [cardTotals, setCardTotals] = useState<Record<string, number>>({});
-  const [loaded, setLoaded] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [, startTransition] = useTransition();
 
-  function load(m = month, y = year) {
+  const load = useCallback((m: number, y: number) => {
     startTransition(async () => {
-      const { getBillsForMonth, getCardMonthTotal } = await import("@/lib/actions/financas-actions");
+      setLoading(true);
       const data = await getBillsForMonth(m, y);
       setBills(data);
 
-      // Load card totals for card-linked bills
       const totals: Record<string, number> = {};
       for (const b of data) {
         if (b.card_id) {
@@ -371,20 +371,18 @@ export function FaturasTab({
         }
       }
       setCardTotals(totals);
-      setLoaded(true);
+      setLoading(false);
     });
-  }
+  }, []);
 
-  if (!loaded) load();
+  useEffect(() => {
+    load(month, year);
+  }, [month, year, load]);
 
   function navigateMonth(dir: 1 | -1) {
     const d = new Date(year, month - 1 + dir, 1);
-    const m = d.getMonth() + 1;
-    const y = d.getFullYear();
-    setMonth(m);
-    setYear(y);
-    setLoaded(false);
-    load(m, y);
+    setMonth(d.getMonth() + 1);
+    setYear(d.getFullYear());
   }
 
   const totalPending = bills
@@ -429,7 +427,11 @@ export function FaturasTab({
         </button>
       </div>
 
-      {bills.length === 0 ? (
+      {loading ? (
+        <div className="flex items-center justify-center h-40">
+          <p className="text-zinc-600 text-sm">Carregando...</p>
+        </div>
+      ) : bills.length === 0 ? (
         <div className="flex flex-col items-center justify-center h-40 text-center">
           <p className="text-zinc-500 text-sm">Nenhuma conta para este mês.</p>
           <button onClick={() => setShowForm(true)} className="text-xs text-emerald-500 mt-2 hover:underline">Adicionar conta</button>
@@ -444,7 +446,7 @@ export function FaturasTab({
               year={year}
               accounts={accounts}
               cardTotal={bill.card_id ? (cardTotals[bill.card_id] ?? 0) : 0}
-              onRefresh={() => { setLoaded(false); load(month, year); }}
+              onRefresh={() => load(month, year)}
             />
           ))}
         </div>
@@ -454,7 +456,7 @@ export function FaturasTab({
         <BillForm
           cards={cards}
           onClose={() => setShowForm(false)}
-          onSave={() => { setLoaded(false); load(month, year); }}
+          onSave={() => load(month, year)}
         />
       )}
     </div>
