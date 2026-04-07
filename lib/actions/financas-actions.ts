@@ -878,6 +878,8 @@ export interface DailyEntryItem {
 
 export interface DailyRow {
   day: number;
+  month: number;
+  year: number;
   date: string;
   isToday: boolean;
   isFuture: boolean;
@@ -890,8 +892,9 @@ export interface DailyRow {
 }
 
 export async function getDailyData(
-  month: number,
-  year: number
+  startMonth: number,
+  startYear: number,
+  monthCount = 1,
 ): Promise<{ rows: DailyRow[]; startBalance: number }> {
   const supabase = await createClient();
   const db = supabase as any;
@@ -902,84 +905,154 @@ export async function getDailyData(
   const currentYear = now.getFullYear();
   const todayStr = now.toISOString().slice(0, 10);
 
-  const isCurrentMonth = month === currentMonth && year === currentYear;
-  const isPastMonth = year < currentYear || (year === currentYear && month < currentMonth);
-
-  const daysInMonth = new Date(year, month, 0).getDate();
   const pad = (n: number) => String(n).padStart(2, "0");
-  const startDate = `${year}-${pad(month)}-01`;
-  const endDate = `${year}-${pad(month)}-${pad(daysInMonth)}`;
+
+  // Compute overall date range
+  const lastMonthDate = new Date(startYear, startMonth - 1 + monthCount - 1, 1);
+  const lastM = lastMonthDate.getMonth() + 1;
+  const lastY = lastMonthDate.getFullYear();
+  const lastDay = new Date(lastY, lastM, 0).getDate();
+  const rangeStart = `${startYear}-${pad(startMonth)}-01`;
+  const rangeEnd = `${lastY}-${pad(lastM)}-${pad(lastDay)}`;
 
   const [
     { data: accounts },
-    { data: monthTxnsRaw },
+    { data: allTxnsRaw },
     { data: txnsFromStartRaw },
     { data: allBillsRaw },
-    { data: billPaymentsRaw },
+    { data: allBillPaymentsRaw },
+    { data: recurringRaw },
+    { data: allPurchasesRaw },
+    { data: allCardsRaw },
   ] = await Promise.all([
-    db.from("bank_accounts").select("id, name, checking_balance"),
-    db.from("bank_transactions").select("id, type, amount, description, date, bill_payment_id, account_id")
-      .gte("date", startDate).lte("date", endDate).order("date", { ascending: true }),
-    db.from("bank_transactions").select("type, amount")
-      .gte("date", startDate).lte("date", todayStr),
+    db.from("bank_accounts").select("id, checking_balance"),
+    db.from("bank_transactions")
+      .select("id, type, amount, description, date, bill_payment_id")
+      .gte("date", rangeStart).lte("date", rangeEnd)
+      .order("date", { ascending: true }),
+    db.from("bank_transactions")
+      .select("type, amount")
+      .gte("date", rangeStart).lte("date", todayStr),
     db.from("bills").select("*").eq("is_active", true),
-    db.from("bill_payments").select("*").eq("month", month).eq("year", year),
+    db.from("bill_payments").select("*"),
+    db.from("recurring_bank_transactions").select("*").eq("is_active", true),
+    db.from("card_purchases").select("*"),
+    db.from("credit_cards").select("id, best_purchase_day"),
   ]);
 
   const currentBalance = (accounts ?? []).reduce((s: number, a: any) => s + Number(a.checking_balance), 0);
-  const txns: any[] = monthTxnsRaw ?? [];
-  const bills: Bill[] = (allBillsRaw ?? []).filter((b: Bill) => billAppearsInMonth(b, month, year));
-  const payments: BillPayment[] = billPaymentsRaw ?? [];
 
-  // Reconstruct balance at start of target month by reversing transactions from start of month to today
+  // StartBalance: reverse transactions from rangeStart to today
   const fromStart: any[] = txnsFromStartRaw ?? [];
-  const totalInFromStart = fromStart.filter((t) => t.type === "in").reduce((s, t) => s + Number(t.amount), 0);
-  const totalOutFromStart = fromStart.filter((t) => t.type === "out").reduce((s, t) => s + Number(t.amount), 0);
+  const totalInFromStart = fromStart.filter((t) => t.type === "in").reduce((s: number, t: any) => s + Number(t.amount), 0);
+  const totalOutFromStart = fromStart.filter((t) => t.type === "out").reduce((s: number, t: any) => s + Number(t.amount), 0);
   const startBalance = currentBalance - totalInFromStart + totalOutFromStart;
 
-  const paidBillIds = new Set(payments.filter((p) => p.is_paid).map((p) => p.bill_id));
-  const unpaidBills = bills.filter((b) => !paidBillIds.has(b.id));
+  const allTxns: any[] = allTxnsRaw ?? [];
+  const allBills: any[] = allBillsRaw ?? [];
+  const allBillPayments: any[] = allBillPaymentsRaw ?? [];
+  const recurringTxns: (RecurringBankTransaction & { last_processed_date: string | null })[] = recurringRaw ?? [];
+  const purchases: CardPurchase[] = allPurchasesRaw ?? [];
+  const cards: any[] = allCardsRaw ?? [];
+  const cardBestDayMap = new Map(cards.map((c: any) => [c.id, c.best_purchase_day]));
+
+  // Cache card monthly totals
+  const cardMonthCache = new Map<string, number>();
+  function cardMonthTotal(cardId: string, m: number, y: number): number {
+    const key = `${cardId}-${m}-${y}`;
+    if (cardMonthCache.has(key)) return cardMonthCache.get(key)!;
+    const bestDay = cardBestDayMap.get(cardId) ?? 10;
+    const total = purchases
+      .filter((p) => p.card_id === cardId)
+      .filter((p) => {
+        const months = getInstallmentMonths(p.purchase_date, bestDay, p.installments_count);
+        return months.some((bm) => bm.month === m && bm.year === y);
+      })
+      .reduce((s, p) => s + Number(p.installment_amount), 0);
+    cardMonthCache.set(key, total);
+    return total;
+  }
 
   const rows: DailyRow[] = [];
   let runningBalance = startBalance;
 
-  for (let day = 1; day <= daysInMonth; day++) {
-    const dateStr = `${year}-${pad(month)}-${pad(day)}`;
-    const isToday = isCurrentMonth && day === today;
-    const isFuture = isPastMonth ? false : isCurrentMonth ? day > today : true;
+  for (let mi = 0; mi < monthCount; mi++) {
+    const mDate = new Date(startYear, startMonth - 1 + mi, 1);
+    const m = mDate.getMonth() + 1;
+    const y = mDate.getFullYear();
+    const daysInMonth = new Date(y, m, 0).getDate();
+    const isCurrentMonthFlag = m === currentMonth && y === currentYear;
+    const isPastMonth = y < currentYear || (y === currentYear && m < currentMonth);
 
-    const dayTxns = txns.filter((t: any) => t.date === dateStr);
+    const monthBills: Bill[] = allBills.filter((b: any) => billAppearsInMonth(b, m, y));
+    const monthPayments = allBillPayments.filter((p: any) => p.month === m && p.year === y);
+    const paidBillIds = new Set(monthPayments.filter((p: any) => p.is_paid).map((p: any) => p.bill_id));
+    const unpaidMonthBills = monthBills.filter((b) => !paidBillIds.has(b.id));
 
-    const entries: DailyEntryItem[] = dayTxns
-      .filter((t: any) => t.type === "in")
-      .map((t: any) => ({ description: t.description, amount: Number(t.amount), isPending: false }));
+    for (let day = 1; day <= daysInMonth; day++) {
+      const dateStr = `${y}-${pad(m)}-${pad(day)}`;
+      const isToday = isCurrentMonthFlag && day === today;
+      const isFuture = isPastMonth ? false : isCurrentMonthFlag ? day > today : true;
 
-    const exits: DailyEntryItem[] = dayTxns
-      .filter((t: any) => t.type === "out")
-      .map((t: any) => ({ description: t.description, amount: Number(t.amount), isPending: false }));
+      const dayTxns = allTxns.filter((t: any) => t.date === dateStr);
 
-    // Projected bill exits for today and future days
-    if (isToday || isFuture) {
-      for (const bill of unpaidBills) {
-        if (bill.due_day !== day) continue;
-        const payment = payments.find((p) => p.bill_id === bill.id);
-        const alreadyInTxns = payment
-          ? dayTxns.some((t: any) => t.bill_payment_id === payment.id)
-          : false;
-        if (!alreadyInTxns) {
-          exits.push({ description: bill.name, amount: Number(bill.amount), isPending: true });
+      const entries: DailyEntryItem[] = dayTxns
+        .filter((t: any) => t.type === "in")
+        .map((t: any) => ({ description: t.description, amount: Number(t.amount), isPending: false }));
+
+      const exits: DailyEntryItem[] = dayTxns
+        .filter((t: any) => t.type === "out")
+        .map((t: any) => ({ description: t.description, amount: Number(t.amount), isPending: false }));
+
+      // Projected bill exits
+      if (isToday || isFuture) {
+        for (const bill of unpaidMonthBills) {
+          if ((bill as any).due_day !== day) continue;
+          const payment = monthPayments.find((p: any) => p.bill_id === bill.id);
+          const alreadyInTxns = payment
+            ? dayTxns.some((t: any) => t.bill_payment_id === payment.id)
+            : false;
+          if (!alreadyInTxns) {
+            // For card bills, use real computed card total for this month
+            let amount = Number((bill as any).amount);
+            if ((bill as any).card_id) {
+              amount = cardMonthTotal((bill as any).card_id, m, y);
+            }
+            if (amount > 0) {
+              exits.push({ description: bill.name, amount, isPending: true });
+            }
+          }
         }
       }
+
+      // Projected recurring entries/exits
+      if (isToday || isFuture) {
+        const thisDate = new Date(y, m - 1, day);
+        for (const rec of recurringTxns) {
+          if (rec.day_of_month !== day) continue;
+          if (!recurringDueOn(rec, thisDate)) continue;
+          // Already processed today → it's in dayTxns, skip
+          if (rec.last_processed_date === dateStr) continue;
+          // Extra guard: if the txn already exists in DB for this day (description+amount match)
+          const alreadyExists = dayTxns.some(
+            (t: any) => t.type === rec.type && t.description === rec.description && Number(t.amount) === Number(rec.amount)
+          );
+          if (alreadyExists) continue;
+          const item: DailyEntryItem = { description: rec.description, amount: Number(rec.amount), isPending: true };
+          if (rec.type === "in") entries.push(item);
+          else exits.push(item);
+        }
+      }
+
+      const totalEntries = entries.reduce((s, e) => s + e.amount, 0);
+      const totalExits = exits.reduce((s, e) => s + e.amount, 0);
+      runningBalance = runningBalance + totalEntries - totalExits;
+
+      const remainingDays = daysInMonth - day;
+      const dailyRate = !isFuture && remainingDays > 0 ? runningBalance / remainingDays : null;
+
+      rows.push({ day, month: m, year: y, date: dateStr, isToday, isFuture, entries, exits, totalEntries, totalExits, balance: runningBalance, dailyRate });
     }
-
-    const totalEntries = entries.reduce((s, e) => s + e.amount, 0);
-    const totalExits = exits.reduce((s, e) => s + e.amount, 0);
-    runningBalance = runningBalance + totalEntries - totalExits;
-
-    const remainingDays = daysInMonth - day;
-    const dailyRate = remainingDays > 0 ? runningBalance / remainingDays : null;
-
-    rows.push({ day, date: dateStr, isToday, isFuture, entries, exits, totalEntries, totalExits, balance: runningBalance, dailyRate });
   }
 
   return { rows, startBalance };
