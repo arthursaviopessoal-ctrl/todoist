@@ -5,6 +5,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import type { CreditCard, CardPurchase, CreditCardWithPurchases, Bill, BillPayment, BillWithPayments, BankAccount } from "@/types/database";
+import { DEFAULT_CATEGORIES } from "@/lib/financas-constants";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -680,20 +681,6 @@ export async function getFinancasHomeData(): Promise<FinancasHomeData> {
 }
 
 // ─── User Categories ──────────────────────────────────────────────────────────
-
-export const DEFAULT_CATEGORIES = [
-  { key: "supermercado", label: "Supermercado" },
-  { key: "casa", label: "Casa" },
-  { key: "carro", label: "Carro" },
-  { key: "lazer", label: "Lazer" },
-  { key: "saude", label: "Saúde" },
-  { key: "educacao", label: "Educação" },
-  { key: "restaurante", label: "Restaurante" },
-  { key: "transporte", label: "Transporte" },
-  { key: "assinatura", label: "Assinatura" },
-  { key: "trabalho", label: "Trabalho" },
-  { key: "outro", label: "Outro" },
-];
 
 export type UserCategory = { key: string; label: string; isCustom: boolean };
 

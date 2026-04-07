@@ -7,8 +7,8 @@ import {
   getAllCategories,
   upsertUserCategory,
   deleteUserCategory,
-  DEFAULT_CATEGORIES,
 } from "@/lib/actions/financas-actions";
+import { DEFAULT_CATEGORIES } from "@/lib/financas-constants";
 import type { FinancasHomeData, UserCategory } from "@/lib/actions/financas-actions";
 
 function fmt(value: number) {
