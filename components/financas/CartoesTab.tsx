@@ -337,11 +337,25 @@ function CardDetail({
   const [editingPurchase, setEditingPurchase] = useState<CardPurchase | null>(null);
   const [, startTransition] = useTransition();
 
-  const monthTotal = card.purchases.reduce((sum, p) => sum + Number(p.installment_amount), 0);
   const usedPercent = Math.min((outstanding / Number(card.limit_amount)) * 100, 100);
   const available = Math.max(0, Number(card.limit_amount) - outstanding);
-
   const monthName = new Date(year, month - 1, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+
+  // ── Filters ──
+  const [filterCategory, setFilterCategory] = useState("all");
+  const [filterType, setFilterType] = useState<"all" | "installment" | "recurring" | "single">("all");
+  const [sortOrder, setSortOrder] = useState<"default" | "desc" | "asc">("default");
+
+  let filtered = [...card.purchases];
+  if (filterCategory !== "all") filtered = filtered.filter((p) => p.category === filterCategory);
+  if (filterType === "installment") filtered = filtered.filter((p) => p.is_installment);
+  else if (filterType === "recurring") filtered = filtered.filter((p) => p.is_recurring);
+  else if (filterType === "single") filtered = filtered.filter((p) => !p.is_installment && !p.is_recurring);
+  if (sortOrder === "desc") filtered.sort((a, b) => Number(b.installment_amount) - Number(a.installment_amount));
+  else if (sortOrder === "asc") filtered.sort((a, b) => Number(a.installment_amount) - Number(b.installment_amount));
+
+  const monthTotal = filtered.reduce((sum, p) => sum + Number(p.installment_amount), 0);
+  const isFiltered = filterCategory !== "all" || filterType !== "all" || sortOrder !== "default";
 
   function handleDelete(id: string) {
     startTransition(async () => {
@@ -349,6 +363,8 @@ function CardDetail({
       onRefresh();
     });
   }
+
+  const SEL = "rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1.5 text-xs text-zinc-300 focus:outline-none focus:border-zinc-500 cursor-pointer";
 
   return (
     <div>
@@ -397,17 +413,51 @@ function CardDetail({
         </button>
       </div>
 
-      {card.purchases.length === 0 ? (
-        <div className="flex flex-col items-center justify-center h-40 text-center">
-          <p className="text-zinc-500 text-sm">Nenhuma compra neste mês.</p>
+      {/* Filters */}
+      {card.purchases.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 mb-3">
+          <select value={filterCategory} onChange={(e) => setFilterCategory(e.target.value)} className={SEL}>
+            <option value="all">Todas categorias</option>
+            {categories.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+          </select>
+
+          <select value={filterType} onChange={(e) => setFilterType(e.target.value as typeof filterType)} className={SEL}>
+            <option value="all">Todos os tipos</option>
+            <option value="installment">Parceladas</option>
+            <option value="recurring">Recorrentes</option>
+            <option value="single">Avulsas</option>
+          </select>
+
+          <select value={sortOrder} onChange={(e) => setSortOrder(e.target.value as typeof sortOrder)} className={SEL}>
+            <option value="default">Ordem padrão</option>
+            <option value="desc">Maior valor</option>
+            <option value="asc">Menor valor</option>
+          </select>
+
+          {isFiltered && (
+            <button
+              onClick={() => { setFilterCategory("all"); setFilterType("all"); setSortOrder("default"); }}
+              className="text-xs text-zinc-500 hover:text-zinc-300 transition-colors"
+            >
+              Limpar filtros
+            </button>
+          )}
+        </div>
+      )}
+
+      {filtered.length === 0 ? (
+        <div className="flex flex-col items-center justify-center h-32 text-center">
+          <p className="text-zinc-500 text-sm">{card.purchases.length === 0 ? "Nenhuma compra neste mês." : "Nenhuma compra com esses filtros."}</p>
         </div>
       ) : (
         <div className="flex flex-col gap-2">
-          {card.purchases.map((p) => (
+          {filtered.map((p) => (
             <PurchaseRow key={p.id} purchase={p} categories={categories} onDelete={handleDelete} onEdit={setEditingPurchase} />
           ))}
           <div className="flex justify-between items-center px-4 py-2.5 rounded-xl bg-zinc-800/60 mt-1">
-            <span className="text-sm font-medium text-zinc-300">Total da fatura</span>
+            <span className="text-sm font-medium text-zinc-300">
+              {isFiltered ? `Total filtrado (${filtered.length})` : "Total da fatura"}
+            </span>
             <span className="text-sm font-semibold text-zinc-100">{fmt(monthTotal)}</span>
           </div>
         </div>
