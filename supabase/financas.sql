@@ -135,3 +135,17 @@ alter table bank_transactions
 
 -- Adicionar coluna is_recurring em card_purchases (se ainda não existir)
 alter table card_purchases add column if not exists is_recurring boolean not null default false;
+
+-- Categorias personalizadas do usuário
+create table if not exists user_categories (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users(id) on delete cascade not null default auth.uid(),
+  key text not null,
+  label text not null,
+  created_at timestamptz default now(),
+  unique (user_id, key)
+);
+
+alter table user_categories enable row level security;
+create policy "users manage own user_categories" on user_categories
+  for all using (auth.uid() = user_id);

@@ -1,21 +1,23 @@
 "use client";
 
 import { useState } from "react";
-import { LayoutDashboard, CreditCard, Landmark, FileText, TrendingUp } from "lucide-react";
+import { LayoutDashboard, CreditCard, Landmark, FileText, TrendingUp, CalendarDays } from "lucide-react";
 import { HomeTab } from "./HomeTab";
 import { CartoesTab } from "./CartoesTab";
 import { ContasTab } from "./ContasTab";
 import { FaturasTab } from "./FaturasTab";
 import { TimelineTab } from "./TimelineTab";
+import { DailyTab } from "./DailyTab";
 import type { CreditCard as CreditCardType, BankAccount } from "@/types/database";
 
-type Tab = "home" | "cartoes" | "contas" | "faturas" | "timeline";
+type Tab = "home" | "cartoes" | "contas" | "faturas" | "diario" | "timeline";
 
 const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "home", label: "Visão Geral", icon: LayoutDashboard },
   { id: "cartoes", label: "Cartões", icon: CreditCard },
   { id: "contas", label: "Contas Bancárias", icon: Landmark },
   { id: "faturas", label: "Contas a Vencer", icon: FileText },
+  { id: "diario", label: "Diário", icon: CalendarDays },
   { id: "timeline", label: "Linha do Tempo", icon: TrendingUp },
 ];
 
@@ -57,6 +59,7 @@ export function FinancasView({ cards, accounts }: FinancasViewProps) {
         {activeTab === "cartoes" && <CartoesTab cards={cards} />}
         {activeTab === "contas" && <ContasTab accounts={accounts} />}
         {activeTab === "faturas" && <FaturasTab accounts={accounts} cards={cards} />}
+        {activeTab === "diario" && <DailyTab />}
         {activeTab === "timeline" && <TimelineTab />}
       </div>
     </div>

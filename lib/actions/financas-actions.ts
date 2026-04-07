@@ -569,6 +569,7 @@ export interface FinancasHomeData {
   monthlyBillTotal: number;
   unpaidBills: BillWithPayments[];
   recentPurchases: (CardPurchase & { card_name: string; card_color: string })[];
+  categoryBreakdown: { category: string; label: string; amount: number }[];
 }
 
 export async function getFinancasHomeData(): Promise<FinancasHomeData> {
@@ -640,6 +641,33 @@ export async function getFinancasHomeData(): Promise<FinancasHomeData> {
     };
   });
 
+  // Category breakdown: card purchases + bills this month
+  const { data: userCatsRaw } = await db.from("user_categories").select("key, label");
+  const userCatMap = new Map<string, string>((userCatsRaw ?? []).map((c: any) => [c.key, c.label]));
+  const DEFAULT_CAT_LABELS: Record<string, string> = {
+    supermercado: "Supermercado", casa: "Casa", carro: "Carro", lazer: "Lazer",
+    saude: "Saúde", educacao: "Educação", restaurante: "Restaurante",
+    transporte: "Transporte", assinatura: "Assinatura", trabalho: "Trabalho", outro: "Outro",
+  };
+  function getCatLabel(key: string) {
+    return userCatMap.get(key) ?? DEFAULT_CAT_LABELS[key] ?? key;
+  }
+
+  const catTotals = new Map<string, number>();
+  for (const p of purchases) {
+    const bestDay = cardBestDayMap.get(p.card_id) ?? 10;
+    const months = getInstallmentMonths(p.purchase_date, bestDay, p.installments_count);
+    if (months.some((bm) => bm.month === currentMonth && bm.year === currentYear)) {
+      catTotals.set(p.category, (catTotals.get(p.category) ?? 0) + Number(p.installment_amount));
+    }
+  }
+  for (const b of bills) {
+    catTotals.set(b.category, (catTotals.get(b.category) ?? 0) + Number(b.amount));
+  }
+  const categoryBreakdown = Array.from(catTotals.entries())
+    .map(([category, amount]) => ({ category, label: getCatLabel(category), amount }))
+    .sort((a, b) => b.amount - a.amount);
+
   return {
     totalChecking,
     totalInvestment,
@@ -647,7 +675,187 @@ export async function getFinancasHomeData(): Promise<FinancasHomeData> {
     monthlyBillTotal,
     unpaidBills,
     recentPurchases,
+    categoryBreakdown,
   };
+}
+
+// ─── User Categories ──────────────────────────────────────────────────────────
+
+export const DEFAULT_CATEGORIES = [
+  { key: "supermercado", label: "Supermercado" },
+  { key: "casa", label: "Casa" },
+  { key: "carro", label: "Carro" },
+  { key: "lazer", label: "Lazer" },
+  { key: "saude", label: "Saúde" },
+  { key: "educacao", label: "Educação" },
+  { key: "restaurante", label: "Restaurante" },
+  { key: "transporte", label: "Transporte" },
+  { key: "assinatura", label: "Assinatura" },
+  { key: "trabalho", label: "Trabalho" },
+  { key: "outro", label: "Outro" },
+];
+
+export type UserCategory = { key: string; label: string; isCustom: boolean };
+
+export async function getAllCategories(): Promise<UserCategory[]> {
+  const supabase = await createClient();
+  const db = supabase as any;
+  const { data } = await db.from("user_categories").select("key, label");
+  const overrides = new Map<string, string>((data ?? []).map((c: any) => [c.key, c.label]));
+  const defaultKeys = new Set(DEFAULT_CATEGORIES.map((c) => c.key));
+
+  const merged: UserCategory[] = DEFAULT_CATEGORIES.map((c) => ({
+    key: c.key,
+    label: overrides.get(c.key) ?? c.label,
+    isCustom: false,
+  }));
+
+  // Add custom (non-default) categories from user_categories
+  for (const { key, label } of (data ?? [])) {
+    if (!defaultKeys.has(key)) {
+      merged.push({ key, label, isCustom: true });
+    }
+  }
+
+  return merged;
+}
+
+export async function upsertUserCategory(key: string, label: string) {
+  const supabase = await createClient();
+  const db = supabase as any;
+  const { data: existing } = await db.from("user_categories").select("id").eq("key", key).maybeSingle();
+  if (existing) {
+    await db.from("user_categories").update({ label }).eq("key", key);
+  } else {
+    await db.from("user_categories").insert({ key, label });
+  }
+  revalidatePath("/financas");
+  return { success: true };
+}
+
+export async function deleteUserCategory(key: string) {
+  const supabase = await createClient();
+  const db = supabase as any;
+  await db.from("user_categories").delete().eq("key", key);
+  revalidatePath("/financas");
+  return { success: true };
+}
+
+// ─── Daily Data ───────────────────────────────────────────────────────────────
+
+export interface DailyEntryItem {
+  description: string;
+  amount: number;
+  isPending: boolean;
+}
+
+export interface DailyRow {
+  day: number;
+  date: string;
+  isToday: boolean;
+  isFuture: boolean;
+  entries: DailyEntryItem[];
+  exits: DailyEntryItem[];
+  totalEntries: number;
+  totalExits: number;
+  balance: number;
+  dailyRate: number | null;
+}
+
+export async function getDailyData(
+  month: number,
+  year: number
+): Promise<{ rows: DailyRow[]; startBalance: number }> {
+  const supabase = await createClient();
+  const db = supabase as any;
+
+  const now = new Date();
+  const today = now.getDate();
+  const currentMonth = now.getMonth() + 1;
+  const currentYear = now.getFullYear();
+  const todayStr = now.toISOString().slice(0, 10);
+
+  const isCurrentMonth = month === currentMonth && year === currentYear;
+  const isPastMonth = year < currentYear || (year === currentYear && month < currentMonth);
+
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const startDate = `${year}-${pad(month)}-01`;
+  const endDate = `${year}-${pad(month)}-${pad(daysInMonth)}`;
+
+  const [
+    { data: accounts },
+    { data: monthTxnsRaw },
+    { data: txnsFromStartRaw },
+    { data: allBillsRaw },
+    { data: billPaymentsRaw },
+  ] = await Promise.all([
+    db.from("bank_accounts").select("id, name, checking_balance"),
+    db.from("bank_transactions").select("id, type, amount, description, date, bill_payment_id, account_id")
+      .gte("date", startDate).lte("date", endDate).order("date", { ascending: true }),
+    db.from("bank_transactions").select("type, amount")
+      .gte("date", startDate).lte("date", todayStr),
+    db.from("bills").select("*").eq("is_active", true),
+    db.from("bill_payments").select("*").eq("month", month).eq("year", year),
+  ]);
+
+  const currentBalance = (accounts ?? []).reduce((s: number, a: any) => s + Number(a.checking_balance), 0);
+  const txns: any[] = monthTxnsRaw ?? [];
+  const bills: Bill[] = (allBillsRaw ?? []).filter((b: Bill) => billAppearsInMonth(b, month, year));
+  const payments: BillPayment[] = billPaymentsRaw ?? [];
+
+  // Reconstruct balance at start of target month by reversing transactions from start of month to today
+  const fromStart: any[] = txnsFromStartRaw ?? [];
+  const totalInFromStart = fromStart.filter((t) => t.type === "in").reduce((s, t) => s + Number(t.amount), 0);
+  const totalOutFromStart = fromStart.filter((t) => t.type === "out").reduce((s, t) => s + Number(t.amount), 0);
+  const startBalance = currentBalance - totalInFromStart + totalOutFromStart;
+
+  const paidBillIds = new Set(payments.filter((p) => p.is_paid).map((p) => p.bill_id));
+  const unpaidBills = bills.filter((b) => !paidBillIds.has(b.id));
+
+  const rows: DailyRow[] = [];
+  let runningBalance = startBalance;
+
+  for (let day = 1; day <= daysInMonth; day++) {
+    const dateStr = `${year}-${pad(month)}-${pad(day)}`;
+    const isToday = isCurrentMonth && day === today;
+    const isFuture = isPastMonth ? false : isCurrentMonth ? day > today : true;
+
+    const dayTxns = txns.filter((t: any) => t.date === dateStr);
+
+    const entries: DailyEntryItem[] = dayTxns
+      .filter((t: any) => t.type === "in")
+      .map((t: any) => ({ description: t.description, amount: Number(t.amount), isPending: false }));
+
+    const exits: DailyEntryItem[] = dayTxns
+      .filter((t: any) => t.type === "out")
+      .map((t: any) => ({ description: t.description, amount: Number(t.amount), isPending: false }));
+
+    // Projected bill exits for today and future days
+    if (isToday || isFuture) {
+      for (const bill of unpaidBills) {
+        if (bill.due_day !== day) continue;
+        const payment = payments.find((p) => p.bill_id === bill.id);
+        const alreadyInTxns = payment
+          ? dayTxns.some((t: any) => t.bill_payment_id === payment.id)
+          : false;
+        if (!alreadyInTxns) {
+          exits.push({ description: bill.name, amount: Number(bill.amount), isPending: true });
+        }
+      }
+    }
+
+    const totalEntries = entries.reduce((s, e) => s + e.amount, 0);
+    const totalExits = exits.reduce((s, e) => s + e.amount, 0);
+    runningBalance = runningBalance + totalEntries - totalExits;
+
+    const remainingDays = daysInMonth - day;
+    const dailyRate = remainingDays > 0 ? runningBalance / remainingDays : null;
+
+    rows.push({ day, date: dateStr, isToday, isFuture, entries, exits, totalEntries, totalExits, balance: runningBalance, dailyRate });
+  }
+
+  return { rows, startBalance };
 }
 
 // ─── Timeline ─────────────────────────────────────────────────────────────────
