@@ -5,7 +5,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import type { CreditCard, CardPurchase, CreditCardWithPurchases, Bill, BillPayment, BillWithPayments, BankAccount } from "@/types/database";
-import { DEFAULT_CATEGORIES } from "@/lib/financas-constants";
+import { DEFAULT_CATEGORIES, RECURRENCE_LABELS as RECURRENCE_LABELS_CONST } from "@/lib/financas-constants";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -291,6 +291,57 @@ export async function deleteBankTransaction(id: string, accountId: string, type:
       .eq("id", accountId);
   }
 
+  revalidatePath("/financas");
+  return { success: true };
+}
+
+// ─── Recurring Bank Transactions ─────────────────────────────────────────────
+
+export interface RecurringBankTransaction {
+  id: string;
+  account_id: string;
+  type: "in" | "out";
+  amount: number;
+  description: string;
+  day_of_month: number;
+  recurrence: "monthly" | "bimonthly" | "quarterly" | "semiannual" | "annual";
+  is_active: boolean;
+  created_at: string;
+}
+
+
+export async function getRecurringTransactions(accountId: string): Promise<RecurringBankTransaction[]> {
+  const supabase = await createClient();
+  const db = supabase as any;
+  const { data } = await db
+    .from("recurring_bank_transactions")
+    .select("*")
+    .eq("account_id", accountId)
+    .eq("is_active", true)
+    .order("day_of_month", { ascending: true });
+  return data ?? [];
+}
+
+export async function createRecurringTransaction(data: {
+  account_id: string;
+  type: "in" | "out";
+  amount: number;
+  description: string;
+  day_of_month: number;
+  recurrence: RecurringBankTransaction["recurrence"];
+}) {
+  const supabase = await createClient();
+  const db = supabase as any;
+  const { error } = await db.from("recurring_bank_transactions").insert(data);
+  if (error) return { error: error.message };
+  revalidatePath("/financas");
+  return { success: true };
+}
+
+export async function deleteRecurringTransaction(id: string) {
+  const supabase = await createClient();
+  const db = supabase as any;
+  await db.from("recurring_bank_transactions").update({ is_active: false }).eq("id", id);
   revalidatePath("/financas");
   return { success: true };
 }

@@ -137,6 +137,31 @@ alter table bank_transactions
 alter table card_purchases add column if not exists is_recurring boolean not null default false;
 
 -- Categorias personalizadas do usuário
+-- Entradas/saídas recorrentes bancárias (ex: salários fixos de clientes)
+create table if not exists recurring_bank_transactions (
+  id uuid primary key default gen_random_uuid(),
+  account_id uuid references bank_accounts(id) on delete cascade not null,
+  type text not null check (type in ('in', 'out')),
+  amount numeric(12,2) not null,
+  description text not null,
+  day_of_month int not null check (day_of_month between 1 and 31),
+  recurrence text not null default 'monthly'
+    check (recurrence in ('monthly','bimonthly','quarterly','semiannual','annual')),
+  is_active boolean not null default true,
+  created_at timestamptz default now()
+);
+
+alter table recurring_bank_transactions enable row level security;
+create policy "users manage own recurring_bank_transactions" on recurring_bank_transactions
+  for all using (
+    exists (
+      select 1 from bank_accounts
+      where bank_accounts.id = recurring_bank_transactions.account_id
+        and bank_accounts.user_id = auth.uid()
+    )
+  );
+
+-- Categorias personalizadas do usuário
 create table if not exists user_categories (
   id uuid primary key default gen_random_uuid(),
   user_id uuid references auth.users(id) on delete cascade not null default auth.uid(),

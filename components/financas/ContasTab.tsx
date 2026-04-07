@@ -3,7 +3,7 @@
 import { useState, useEffect, useTransition } from "react";
 import {
   Plus, Landmark, Trash2, X, Check, ArrowDownLeft, ArrowUpRight,
-  ChevronRight, TrendingUp, Pencil, ArrowLeftRight,
+  ChevronRight, TrendingUp, Pencil, ArrowLeftRight, RefreshCw,
 } from "lucide-react";
 import {
   getBankTransactions,
@@ -14,7 +14,12 @@ import {
   createBankTransaction,
   deleteBankTransaction,
   transferBalance,
+  getRecurringTransactions,
+  createRecurringTransaction,
+  deleteRecurringTransaction,
 } from "@/lib/actions/financas-actions";
+import type { RecurringBankTransaction } from "@/lib/actions/financas-actions";
+import { RECURRENCE_LABELS } from "@/lib/financas-constants";
 import type { BankAccount, BankTransaction } from "@/types/database";
 
 const ACCOUNT_COLORS = [
@@ -177,16 +182,25 @@ function TransactionModal({
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [isRecurring, setIsRecurring] = useState(false);
+  const [recurrence, setRecurrence] = useState<RecurringBankTransaction["recurrence"]>("monthly");
+  const [dayOfMonth, setDayOfMonth] = useState(String(new Date().getDate()));
   const [error, setError] = useState("");
 
   const MODES: { id: TxMode; label: string; color: string }[] = [
-    { id: "in",              label: "Entrada",           color: "text-emerald-400 bg-emerald-600/20" },
-    { id: "out",             label: "Saída / Pix",       color: "text-red-400 bg-red-600/20" },
-    { id: "to_investment",   label: "→ Investimento",    color: "text-amber-400 bg-amber-600/20" },
-    { id: "from_investment", label: "← Resgatar",        color: "text-blue-400 bg-blue-600/20" },
+    { id: "in",              label: "Entrada",        color: "text-emerald-400 bg-emerald-600/20" },
+    { id: "out",             label: "Saída / Pix",    color: "text-red-400 bg-red-600/20" },
+    { id: "to_investment",   label: "→ Investimento", color: "text-amber-400 bg-amber-600/20" },
+    { id: "from_investment", label: "← Resgatar",     color: "text-blue-400 bg-blue-600/20" },
   ];
 
   const isTransfer = mode === "to_investment" || mode === "from_investment";
+  const canRecur = mode === "in" || mode === "out";
+
+  function handleModeChange(m: TxMode) {
+    setMode(m);
+    if (m === "to_investment" || m === "from_investment") setIsRecurring(false);
+  }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -198,6 +212,16 @@ function TransactionModal({
       if (isTransfer) {
         const res = await transferBalance(account.id, val, mode as "to_investment" | "from_investment");
         if ("error" in res && res.error) { setError(res.error); return; }
+      } else if (isRecurring && canRecur) {
+        const day = parseInt(dayOfMonth) || 1;
+        await createRecurringTransaction({
+          account_id: account.id,
+          type: mode as "in" | "out",
+          amount: val,
+          description: description || (mode === "in" ? "Entrada recorrente" : "Saída recorrente"),
+          day_of_month: Math.min(Math.max(day, 1), 31),
+          recurrence,
+        });
       } else {
         await createBankTransaction({
           account_id: account.id,
@@ -222,7 +246,7 @@ function TransactionModal({
         {/* Mode tabs */}
         <div className="grid grid-cols-2 gap-1.5 mb-4">
           {MODES.map((m) => (
-            <button key={m.id} type="button" onClick={() => setMode(m.id)}
+            <button key={m.id} type="button" onClick={() => handleModeChange(m.id)}
               className={["rounded-lg px-3 py-2 text-xs font-medium transition-colors border",
                 mode === m.id
                   ? `${m.color} border-transparent`
@@ -232,21 +256,13 @@ function TransactionModal({
           ))}
         </div>
 
-        {/* Context info */}
+        {/* Saldos */}
         <div className="rounded-lg bg-zinc-800/50 px-3 py-2 mb-4 text-xs text-zinc-500 flex justify-between">
           <span>Corrente: <span className="text-zinc-300">{fmt(Number(account.checking_balance))}</span></span>
           <span>Investido: <span className="text-amber-400">{fmt(Number(account.investment_balance))}</span></span>
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-          {!isTransfer && (
-            <div>
-              <label className="text-xs text-zinc-400 mb-1 block">Descrição</label>
-              <input value={description} onChange={(e) => setDescription(e.target.value)}
-                placeholder={mode === "in" ? "Ex: Salário, Freela..." : "Ex: Mercado, Aluguel, Pix..."}
-                className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500" />
-            </div>
-          )}
           {isTransfer && (
             <div className="flex items-center justify-center gap-3 py-1">
               <span className="text-xs text-zinc-400">{mode === "to_investment" ? "Corrente" : "Investimentos"}</span>
@@ -254,28 +270,135 @@ function TransactionModal({
               <span className="text-xs text-zinc-400">{mode === "to_investment" ? "Investimentos" : "Corrente"}</span>
             </div>
           )}
-          <div className={["grid gap-3", isTransfer ? "grid-cols-1" : "grid-cols-2"].join(" ")}>
+
+          {!isTransfer && (
+            <>
+              <div>
+                <label className="text-xs text-zinc-400 mb-1 block">Descrição</label>
+                <input value={description} onChange={(e) => setDescription(e.target.value)}
+                  placeholder={mode === "in" ? "Ex: Cliente X, Freela, Salário..." : "Ex: Mercado, Aluguel, Pix..."}
+                  className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500" />
+              </div>
+
+              {/* Recurring toggle */}
+              {canRecur && (
+                <button
+                  type="button"
+                  onClick={() => setIsRecurring((v) => !v)}
+                  className={["flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-colors",
+                    isRecurring
+                      ? "border-emerald-700/60 bg-emerald-600/15 text-emerald-400"
+                      : "border-zinc-700 text-zinc-500 hover:text-zinc-300"].join(" ")}>
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  {isRecurring ? "Recorrente (cadastrar agenda)" : "Tornar recorrente"}
+                </button>
+              )}
+
+              {isRecurring ? (
+                /* Recurring fields */
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs text-zinc-400 mb-1 block">Dia do mês</label>
+                    <input type="number" min="1" max="31" value={dayOfMonth}
+                      onChange={(e) => setDayOfMonth(e.target.value)}
+                      className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500" />
+                  </div>
+                  <div>
+                    <label className="text-xs text-zinc-400 mb-1 block">Frequência</label>
+                    <select value={recurrence} onChange={(e) => setRecurrence(e.target.value as RecurringBankTransaction["recurrence"])}
+                      className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500">
+                      {Object.entries(RECURRENCE_LABELS).map(([k, v]) => (
+                        <option key={k} value={k}>{v}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              ) : (
+                /* One-off date */
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs text-zinc-400 mb-1 block">Data</label>
+                    <input required type="date" value={date} onChange={(e) => setDate(e.target.value)}
+                      className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500" />
+                  </div>
+                  <div>
+                    <label className="text-xs text-zinc-400 mb-1 block">Valor (R$)</label>
+                    <input autoFocus required type="number" min="0.01" step="0.01" value={amount}
+                      onChange={(e) => setAmount(e.target.value)}
+                      className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500" />
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+
+          {/* Valor para transferência ou recorrente */}
+          {(isTransfer || isRecurring) && (
             <div>
               <label className="text-xs text-zinc-400 mb-1 block">Valor (R$)</label>
               <input autoFocus required type="number" min="0.01" step="0.01" value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500" />
             </div>
-            {!isTransfer && (
-              <div>
-                <label className="text-xs text-zinc-400 mb-1 block">Data</label>
-                <input required type="date" value={date} onChange={(e) => setDate(e.target.value)}
-                  className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500" />
-              </div>
-            )}
-          </div>
+          )}
+
+          {isRecurring && (
+            <p className="text-xs text-zinc-600">
+              Isso cadastra a agenda de recorrência. Para registrar movimentações avulsas use o botão "Registrar" na lista abaixo.
+            </p>
+          )}
+
           {error && <p className="text-xs text-red-400">{error}</p>}
           <div className="flex justify-end gap-2 mt-1">
             <button type="button" onClick={onClose} className="px-4 py-2 text-sm text-zinc-400 hover:text-zinc-200">Cancelar</button>
-            <button type="submit" className="px-4 py-2 rounded-lg bg-emerald-600 text-sm font-medium text-white hover:bg-emerald-500">Confirmar</button>
+            <button type="submit" className="px-4 py-2 rounded-lg bg-emerald-600 text-sm font-medium text-white hover:bg-emerald-500">
+              {isRecurring ? "Cadastrar agenda" : "Confirmar"}
+            </button>
           </div>
         </form>
       </div>
+    </div>
+  );
+}
+
+// ─── Recurring Row ────────────────────────────────────────────────────────────
+
+function RecurringRow({
+  item,
+  onDelete,
+}: {
+  item: RecurringBankTransaction;
+  onDelete: (id: string) => void;
+}) {
+  const [confirm, setConfirm] = useState(false);
+
+  return (
+    <div className="group flex items-center gap-3 rounded-xl border border-zinc-800/60 bg-zinc-800/20 px-4 py-3">
+      <div className={["flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full",
+        item.type === "in" ? "bg-emerald-950 text-emerald-400" : "bg-red-950 text-red-400"].join(" ")}>
+        <RefreshCw className="h-3.5 w-3.5" />
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-medium text-zinc-100 truncate">{item.description}</p>
+        <p className="text-xs text-zinc-600 mt-0.5">
+          Dia {item.day_of_month} · {RECURRENCE_LABELS[item.recurrence]}
+        </p>
+      </div>
+      <span className={["text-sm font-semibold flex-shrink-0",
+        item.type === "in" ? "text-emerald-400" : "text-red-400"].join(" ")}>
+        {item.type === "in" ? "+" : "-"}{fmt(Number(item.amount))}
+      </span>
+      {confirm ? (
+        <div className="flex items-center gap-1">
+          <button onClick={() => onDelete(item.id)} className="text-red-400 hover:text-red-300 p-1"><Check className="h-4 w-4" /></button>
+          <button onClick={() => setConfirm(false)} className="text-zinc-500 p-1"><X className="h-4 w-4" /></button>
+        </div>
+      ) : (
+        <button onClick={() => setConfirm(true)}
+          className="opacity-0 group-hover:opacity-100 text-zinc-600 hover:text-red-400 transition-all p-1">
+          <Trash2 className="h-4 w-4" />
+        </button>
+      )}
     </div>
   );
 }
@@ -327,28 +450,40 @@ function AccountDetail({
   onRefresh: () => void;
 }) {
   const [transactions, setTransactions] = useState<BankTransaction[]>([]);
+  const [recurring, setRecurring] = useState<RecurringBankTransaction[]>([]);
   const [showTxModal, setShowTxModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [, startTransition] = useTransition();
 
-  useEffect(() => {
+  function loadData() {
     startTransition(async () => {
-      const data = await getBankTransactions(account.id);
-      setTransactions(data);
+      const [txns, recs] = await Promise.all([
+        getBankTransactions(account.id),
+        getRecurringTransactions(account.id),
+      ]);
+      setTransactions(txns);
+      setRecurring(recs);
     });
+  }
+
+  useEffect(() => {
+    loadData();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [account.id, account.checking_balance, account.investment_balance]);
 
-  function handleDelete(tx: BankTransaction) {
+  function handleDeleteTx(tx: BankTransaction) {
     startTransition(async () => {
       await deleteBankTransaction(tx.id, tx.account_id, tx.type, Number(tx.amount));
-      const data = await getBankTransactions(account.id);
-      setTransactions(data);
+      loadData();
       onRefresh();
     });
   }
 
-  function handleSaveTx() {
-    onRefresh(); // triggers re-render with updated account props → useEffect reloads txns
+  function handleDeleteRecurring(id: string) {
+    startTransition(async () => {
+      await deleteRecurringTransaction(id);
+      loadData();
+    });
   }
 
   return (
@@ -381,6 +516,20 @@ function AccountDetail({
         </div>
       </div>
 
+      {/* Recurring entries */}
+      {recurring.length > 0 && (
+        <div className="mb-6">
+          <h4 className="text-sm font-medium text-zinc-400 mb-2 flex items-center gap-2">
+            <RefreshCw className="h-3.5 w-3.5 text-emerald-500" /> Entradas e saídas recorrentes
+          </h4>
+          <div className="flex flex-col gap-2">
+            {recurring.map((r) => (
+              <RecurringRow key={r.id} item={r} onDelete={handleDeleteRecurring} />
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Transactions */}
       <div className="flex items-center justify-between mb-3">
         <h4 className="text-sm font-medium text-zinc-300">Movimentações</h4>
@@ -398,13 +547,13 @@ function AccountDetail({
       ) : (
         <div className="flex flex-col gap-2">
           {transactions.map((tx) => (
-            <TransactionRow key={tx.id} tx={tx} onDelete={handleDelete} />
+            <TransactionRow key={tx.id} tx={tx} onDelete={handleDeleteTx} />
           ))}
         </div>
       )}
 
       {showTxModal && (
-        <TransactionModal account={account} onClose={() => setShowTxModal(false)} onSave={handleSaveTx} />
+        <TransactionModal account={account} onClose={() => setShowTxModal(false)} onSave={() => { loadData(); onRefresh(); }} />
       )}
       {showEditModal && (
         <AccountEditModal account={account} onClose={() => setShowEditModal(false)} onSave={onRefresh} />

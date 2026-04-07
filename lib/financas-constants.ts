@@ -1,3 +1,11 @@
+export const RECURRENCE_LABELS: Record<string, string> = {
+  monthly: "Mensal",
+  bimonthly: "Bimestral",
+  quarterly: "Trimestral",
+  semiannual: "Semestral",
+  annual: "Anual",
+};
+
 export const DEFAULT_CATEGORIES = [
   { key: "supermercado", label: "Supermercado" },
   { key: "casa", label: "Casa" },
