@@ -187,9 +187,48 @@ function ItemList({ items, type }: { items: DailyEntryItem[]; type: "in" | "out"
   );
 }
 
-// ─── Day Row ──────────────────────────────────────────────────────────────────
 
-function DayRow({ row, onAddTransaction }: { row: DailyRow; onAddTransaction: (date: string) => void }) {
+// ─── Month Table ──────────────────────────────────────────────────────────────
+
+function MonthTable({
+  month,
+  year,
+  rows,
+  onAddTransaction,
+}: {
+  month: number;
+  year: number;
+  rows: DailyRow[];
+  onAddTransaction: (date: string) => void;
+}) {
+  const label = new Date(year, month - 1, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+  return (
+    <div className="rounded-2xl border border-zinc-800 bg-zinc-900 overflow-hidden flex flex-col">
+      {/* Month header */}
+      <div className="border-b border-zinc-700 bg-zinc-800/60 px-3 py-2">
+        <span className="text-xs font-semibold text-zinc-300 capitalize tracking-wide">{label}</span>
+      </div>
+      <table className="w-full">
+        <thead>
+          <tr className="border-b border-zinc-800 bg-zinc-900">
+            <th className="py-2 px-2 text-xs font-medium text-zinc-500 text-center">Dia</th>
+            <th className="py-2 px-2 text-xs font-medium text-zinc-500 text-right">Entrada</th>
+            <th className="py-2 px-2 text-xs font-medium text-zinc-500 text-right">Saída</th>
+            <th className="py-2 px-2 text-xs font-medium text-zinc-500 text-right">Saldo</th>
+            <th className="w-6" />
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <MonthTableRow key={row.date} row={row} onAddTransaction={onAddTransaction} />
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function MonthTableRow({ row, onAddTransaction }: { row: DailyRow; onAddTransaction: (date: string) => void }) {
   const weekday = new Date(row.date + "T00:00:00").toLocaleDateString("pt-BR", { weekday: "short" });
   const isWeekend = [0, 6].includes(new Date(row.date + "T00:00:00").getDay());
   const bgColor = balanceColor(row.balance);
@@ -204,53 +243,35 @@ function DayRow({ row, onAddTransaction }: { row: DailyRow; onAddTransaction: (d
       ].join(" ")}
     >
       {/* Day */}
-      <td className="py-2 px-3 text-center w-12">
-        <div className={["text-sm font-medium", row.isToday ? "text-emerald-300" : row.isFuture ? "text-zinc-500" : "text-zinc-200"].join(" ")}>
+      <td className="py-1.5 px-2 text-center w-10">
+        <div className={["text-xs font-medium", row.isToday ? "text-emerald-300" : row.isFuture ? "text-zinc-500" : "text-zinc-200"].join(" ")}>
           {row.day}
         </div>
-        <div className={["text-xs capitalize", isWeekend ? "text-zinc-600" : "text-zinc-700"].join(" ")}>{weekday}</div>
+        <div className={["text-[10px] capitalize", isWeekend ? "text-zinc-600" : "text-zinc-700"].join(" ")}>{weekday}</div>
       </td>
 
       {/* Entrada */}
-      <td className="py-2 px-3 text-right text-sm">
+      <td className="py-1.5 px-2 text-right text-xs">
         <ItemList items={row.entries} type="in" />
       </td>
 
       {/* Saída */}
-      <td className="py-2 px-3 text-right text-sm">
+      <td className="py-1.5 px-2 text-right text-xs">
         <ItemList items={row.exits} type="out" />
       </td>
 
-      {/* Diário */}
-      <td className="py-2 px-3 text-right text-xs text-zinc-400">
-        {row.dailyRate != null ? fmtShort(row.dailyRate) : "—"}
-      </td>
-
       {/* Saldo */}
-      <td className={["py-2 px-3 text-right text-xs font-mono w-28", textColor].join(" ")}>
+      <td className={["py-1.5 px-2 text-right text-xs font-mono", textColor].join(" ")}>
         {fmtShort(row.balance)}
       </td>
 
       {/* Add button */}
-      <td className="py-1 px-1 w-8">
+      <td className="py-1 px-1 w-6">
         <button
           onClick={() => onAddTransaction(row.date)}
-          className="opacity-0 group-hover:opacity-100 transition-opacity text-zinc-500 hover:text-emerald-400 text-lg leading-none"
+          className="opacity-0 group-hover:opacity-100 transition-opacity text-zinc-500 hover:text-emerald-400 text-base leading-none"
           title="Registrar movimentação"
         >+</button>
-      </td>
-    </tr>
-  );
-}
-
-// ─── Month Separator Row ──────────────────────────────────────────────────────
-
-function MonthSeparator({ month, year }: { month: number; year: number }) {
-  const label = new Date(year, month - 1, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
-  return (
-    <tr className="border-b border-zinc-700 bg-zinc-800/60">
-      <td colSpan={6} className="py-2 px-3">
-        <span className="text-xs font-semibold text-zinc-300 capitalize tracking-wide">{label}</span>
       </td>
     </tr>
   );
@@ -313,17 +334,16 @@ export function DailyTab() {
     { label: "> R$2k", cls: "bg-emerald-800/40" },
   ];
 
-  // Group rows by month for separator headers
-  type RowItem = { type: "month"; month: number; year: number } | { type: "day"; row: DailyRow };
-  const tableItems: RowItem[] = [];
-  let lastMonthKey = "";
+  // Group rows by month into separate tables
+  type MonthGroup = { month: number; year: number; rows: DailyRow[] };
+  const monthGroups: MonthGroup[] = [];
   for (const row of rows) {
-    const key = `${row.year}-${row.month}`;
-    if (key !== lastMonthKey) {
-      tableItems.push({ type: "month", month: row.month, year: row.year });
-      lastMonthKey = key;
+    const last = monthGroups[monthGroups.length - 1];
+    if (!last || last.month !== row.month || last.year !== row.year) {
+      monthGroups.push({ month: row.month, year: row.year, rows: [row] });
+    } else {
+      last.rows.push(row);
     }
-    tableItems.push({ type: "day", row });
   }
 
   return (
@@ -367,29 +387,17 @@ export function DailyTab() {
         </div>
       </div>
 
-      {/* Table */}
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-900 overflow-hidden">
-        <table className="w-full">
-          <thead>
-            <tr className="border-b border-zinc-800 bg-zinc-900">
-              <th className="py-2 px-3 text-xs font-medium text-zinc-500 text-center">Dia</th>
-              <th className="py-2 px-3 text-xs font-medium text-zinc-500 text-right">Entrada</th>
-              <th className="py-2 px-3 text-xs font-medium text-zinc-500 text-right">Saída</th>
-              <th className="py-2 px-3 text-xs font-medium text-zinc-500 text-right">Diário</th>
-              <th className="py-2 px-3 text-xs font-medium text-zinc-500 text-right">Saldo</th>
-              <th className="w-8" />
-            </tr>
-          </thead>
-          <tbody>
-            {tableItems.map((item, idx) =>
-              item.type === "month" ? (
-                <MonthSeparator key={`m-${item.year}-${item.month}`} month={item.month} year={item.year} />
-              ) : (
-                <DayRow key={item.row.date} row={item.row} onAddTransaction={setQuickDate} />
-              )
-            )}
-          </tbody>
-        </table>
+      {/* 3 tables side by side */}
+      <div className="grid grid-cols-3 gap-3 items-start">
+        {monthGroups.map((g) => (
+          <MonthTable
+            key={`${g.year}-${g.month}`}
+            month={g.month}
+            year={g.year}
+            rows={g.rows}
+            onAddTransaction={setQuickDate}
+          />
+        ))}
       </div>
 
       <p className="text-xs text-zinc-700 text-center">
