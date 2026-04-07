@@ -295,6 +295,44 @@ export async function deleteBankTransaction(id: string, accountId: string, type:
   return { success: true };
 }
 
+/** Move money between checking_balance and investment_balance within the same account */
+export async function transferBalance(
+  accountId: string,
+  amount: number,
+  direction: "to_investment" | "from_investment"
+) {
+  const supabase = await createClient();
+  const db = supabase as any;
+
+  const { data: account } = await db
+    .from("bank_accounts")
+    .select("checking_balance, investment_balance")
+    .eq("id", accountId)
+    .single();
+
+  if (!account) return { error: "Conta não encontrada" };
+
+  const checking = Number(account.checking_balance);
+  const investment = Number(account.investment_balance);
+
+  if (direction === "to_investment") {
+    if (checking < amount) return { error: "Saldo insuficiente na conta corrente" };
+    await db.from("bank_accounts").update({
+      checking_balance: checking - amount,
+      investment_balance: investment + amount,
+    }).eq("id", accountId);
+  } else {
+    if (investment < amount) return { error: "Saldo insuficiente em investimentos" };
+    await db.from("bank_accounts").update({
+      checking_balance: checking + amount,
+      investment_balance: investment - amount,
+    }).eq("id", accountId);
+  }
+
+  revalidatePath("/financas");
+  return { success: true };
+}
+
 /**
  * Total outstanding balance for a card = sum of remaining installments across all purchases.
  * This is what counts against the credit limit.
