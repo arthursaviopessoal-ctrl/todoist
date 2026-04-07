@@ -8,6 +8,7 @@ import { ContasTab } from "./ContasTab";
 import { FaturasTab } from "./FaturasTab";
 import { TimelineTab } from "./TimelineTab";
 import { DailyTab } from "./DailyTab";
+import { FinancasChat } from "./FinancasChat";
 import type { CreditCard as CreditCardType, BankAccount } from "@/types/database";
 
 type Tab = "home" | "cartoes" | "contas" | "faturas" | "diario" | "timeline";
@@ -54,14 +55,24 @@ export function FinancasView({ cards, accounts }: FinancasViewProps) {
         ))}
       </div>
 
-      <div className="flex-1 overflow-y-auto p-6">
-        {activeTab === "home" && <HomeTab />}
-        {activeTab === "cartoes" && <CartoesTab cards={cards} />}
-        {activeTab === "contas" && <ContasTab accounts={accounts} />}
-        {activeTab === "faturas" && <FaturasTab accounts={accounts} cards={cards} />}
-        {activeTab === "diario" && <DailyTab />}
-        {activeTab === "timeline" && <TimelineTab />}
-      </div>
+      {activeTab === "home" ? (
+        <div className="flex flex-1 min-h-0 overflow-hidden">
+          <div className="flex-1 overflow-y-auto p-6">
+            <HomeTab />
+          </div>
+          <div className="hidden lg:flex w-72 xl:w-80 flex-shrink-0 border-l border-zinc-800 p-3">
+            <FinancasChat />
+          </div>
+        </div>
+      ) : (
+        <div className="flex-1 overflow-y-auto p-6">
+          {activeTab === "cartoes" && <CartoesTab cards={cards} />}
+          {activeTab === "contas" && <ContasTab accounts={accounts} />}
+          {activeTab === "faturas" && <FaturasTab accounts={accounts} cards={cards} />}
+          {activeTab === "diario" && <DailyTab />}
+          {activeTab === "timeline" && <TimelineTab />}
+        </div>
+      )}
     </div>
   );
 }
