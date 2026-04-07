@@ -13,6 +13,9 @@ import {
 } from "@/lib/actions/financas-actions";
 import type { BillWithPayments, Bill, BankAccount, CreditCard as CreditCardType } from "@/types/database";
 import { PURCHASE_CATEGORIES, PURCHASE_CATEGORY_LABELS, BILL_RECURRENCE_LABELS } from "@/types/database";
+import { CurrencyInput } from "@/components/ui/CurrencyInput";
+
+const INPUT_CLS = "w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500";
 
 const RECURRENCE_OPTIONS = [
   "monthly", "bimonthly", "quarterly", "semiannual", "annual", "once",
@@ -35,13 +38,12 @@ function BillForm({
 }) {
   const [, startTransition] = useTransition();
   const [isCardBill, setIsCardBill] = useState(false);
-  const [form, setForm] = useState({
-    name: "",
-    category: "outro",
-    amount: "",
-    due_day: "",
-    recurrence: "monthly" as typeof RECURRENCE_OPTIONS[number],
-    card_id: "",
+  const [form, setForm] = useState<{
+    name: string; category: string; amount: number | ""; due_day: string;
+    recurrence: typeof RECURRENCE_OPTIONS[number]; card_id: string;
+  }>({
+    name: "", category: "outro", amount: "", due_day: "",
+    recurrence: "monthly", card_id: "",
   });
 
   function set(key: string, value: string) {
@@ -54,7 +56,7 @@ function BillForm({
       await createBill({
         name: form.name,
         category: form.category,
-        amount: isCardBill ? 0 : parseFloat(form.amount),
+        amount: isCardBill ? 0 : (form.amount === "" ? 0 : form.amount),
         due_day: parseInt(form.due_day),
         recurrence: form.recurrence,
         card_id: isCardBill ? form.card_id || null : null,
@@ -117,10 +119,8 @@ function BillForm({
                 </div>
                 <div>
                   <label className="text-xs text-zinc-400 mb-1 block">Valor (R$)</label>
-                  <input required type="number" min="0" step="0.01" value={form.amount}
-                    onChange={(e) => set("amount", e.target.value)}
-                    placeholder="0.00"
-                    className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500" />
+                  <CurrencyInput value={form.amount}
+                    onChange={(v) => setForm((f) => ({ ...f, amount: v }))} required className={INPUT_CLS} />
                 </div>
               </div>
             </>
@@ -176,7 +176,7 @@ function PayModal({
 }) {
   const [, startTransition] = useTransition();
   const [accountId, setAccountId] = useState("none");
-  const [customAmount, setCustomAmount] = useState(amount.toFixed(2));
+  const [customAmount, setCustomAmount] = useState<number | "">(amount);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -185,7 +185,7 @@ function PayModal({
         bill_id: bill.id,
         month,
         year,
-        amount_paid: parseFloat(customAmount),
+        amount_paid: customAmount === "" ? 0 : customAmount,
         account_id: accountId === "none" ? null : accountId,
         bill_name: bill.name,
       });
@@ -205,9 +205,7 @@ function PayModal({
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div>
             <label className="text-xs text-zinc-400 mb-1 block">Valor pago (R$)</label>
-            <input required type="number" min="0.01" step="0.01" value={customAmount}
-              onChange={(e) => setCustomAmount(e.target.value)}
-              className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500" />
+            <CurrencyInput value={customAmount} onChange={setCustomAmount} required className={INPUT_CLS} />
           </div>
           <div>
             <label className="text-xs text-zinc-400 mb-1 block">Debitar de</label>
@@ -340,12 +338,11 @@ function BillRow({
 
 function BillEditForm({ bill, onClose, onSave }: { bill: BillWithPayments; onClose: () => void; onSave: () => void }) {
   const [, startTransition] = useTransition();
-  const [form, setForm] = useState({
-    name: bill.name,
-    category: bill.category,
-    amount: String(bill.amount),
-    due_day: String(bill.due_day),
-    recurrence: bill.recurrence,
+  const [form, setForm] = useState<{
+    name: string; category: string; amount: number | ""; due_day: string; recurrence: Bill["recurrence"];
+  }>({
+    name: bill.name, category: bill.category,
+    amount: Number(bill.amount), due_day: String(bill.due_day), recurrence: bill.recurrence,
   });
 
   function set(key: string, value: string) {
@@ -358,7 +355,7 @@ function BillEditForm({ bill, onClose, onSave }: { bill: BillWithPayments; onClo
       await updateBill(bill.id, {
         name: form.name,
         category: form.category,
-        amount: parseFloat(form.amount),
+        amount: form.amount === "" ? 0 : form.amount,
         due_day: parseInt(form.due_day),
         recurrence: form.recurrence as Bill["recurrence"],
       });
@@ -392,8 +389,8 @@ function BillEditForm({ bill, onClose, onSave }: { bill: BillWithPayments; onClo
             </div>
             <div>
               <label className="text-xs text-zinc-400 mb-1 block">Valor (R$)</label>
-              <input required type="number" min="0" step="0.01" value={form.amount} onChange={(e) => set("amount", e.target.value)}
-                className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500" />
+              <CurrencyInput value={form.amount}
+                onChange={(v) => setForm((f) => ({ ...f, amount: v }))} required className={INPUT_CLS} />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">

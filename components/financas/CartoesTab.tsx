@@ -2,6 +2,9 @@
 
 import { useState, useTransition, useEffect } from "react";
 import { Plus, CreditCard, Trash2, ChevronRight, X, Check, Pencil, RefreshCw } from "lucide-react";
+import { CurrencyInput } from "@/components/ui/CurrencyInput";
+
+const INPUT_CLS = "w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500";
 import {
   getCreditCardWithPurchases,
   getCardOutstandingBalance,
@@ -178,11 +181,14 @@ function PurchaseForm({
   onSave: () => void;
 }) {
   const [, startTransition] = useTransition();
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<{
+    name: string; place: string; category: string; total_amount: number | "";
+    is_installment: boolean; is_recurring: boolean; installments_count: string; purchase_date: string;
+  }>({
     name: editing?.name ?? "",
     place: editing?.place ?? "",
     category: editing?.category ?? "outro",
-    total_amount: editing ? String(editing.total_amount) : "",
+    total_amount: editing ? Number(editing.total_amount) : "",
     is_installment: editing?.is_installment ?? false,
     is_recurring: editing?.is_recurring ?? false,
     installments_count: editing ? String(editing.installments_count) : "1",
@@ -196,15 +202,15 @@ function PurchaseForm({
   function toggle(key: "is_installment" | "is_recurring") {
     setForm((f) => {
       const next = { ...f, [key]: !f[key] };
-      // mutual exclusion
       if (key === "is_installment" && next.is_installment) next.is_recurring = false;
       if (key === "is_recurring" && next.is_recurring) next.is_installment = false;
       return next;
     });
   }
 
+  const totalNum = form.total_amount === "" ? 0 : form.total_amount;
   const count = form.is_installment ? Math.max(parseInt(form.installments_count) || 1, 1) : 1;
-  const installmentAmount = form.total_amount ? parseFloat(form.total_amount) / count : 0;
+  const installmentAmount = totalNum / count;
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -213,11 +219,11 @@ function PurchaseForm({
         name: form.name,
         place: form.place || undefined,
         category: form.category,
-        total_amount: parseFloat(form.total_amount),
+        total_amount: totalNum,
         is_installment: form.is_installment,
         is_recurring: form.is_recurring,
         installments_count: form.is_recurring ? 999 : count,
-        installment_amount: parseFloat(form.total_amount),
+        installment_amount: totalNum,
         purchase_date: form.purchase_date,
       };
       if (editing) {
@@ -264,9 +270,8 @@ function PurchaseForm({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="text-xs text-zinc-400 mb-1 block">Valor (R$){form.is_installment ? " total" : ""}</label>
-              <input required type="number" min="0" step="0.01" value={form.total_amount}
-                onChange={(e) => set("total_amount", e.target.value)} placeholder="0.00"
-                className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500" />
+              <CurrencyInput value={form.total_amount}
+                onChange={(v) => setForm((f) => ({ ...f, total_amount: v }))} required className={INPUT_CLS} />
             </div>
             <div>
               <label className="text-xs text-zinc-400 mb-1 block">Data da compra</label>

@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, ArrowDownLeft, ArrowUpRight, X, Check } from
 import { getDailyData, getBankAccounts, createBankTransaction } from "@/lib/actions/financas-actions";
 import type { DailyRow, DailyEntryItem } from "@/lib/actions/financas-actions";
 import type { BankAccount } from "@/types/database";
+import { CurrencyInput } from "@/components/ui/CurrencyInput";
 
 function fmt(value: number) {
   return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -35,8 +36,10 @@ function QuickTransactionModal({
   onSave: () => void;
 }) {
   const [, startTransition] = useTransition();
-  const [form, setForm] = useState({
-    type: "out" as "in" | "out",
+  const [form, setForm] = useState<{
+    type: "in" | "out"; account_id: string; amount: number | ""; description: string; date: string;
+  }>({
+    type: "out",
     account_id: accounts[0]?.id ?? "",
     amount: "",
     description: "",
@@ -49,12 +52,12 @@ function QuickTransactionModal({
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!form.account_id || !form.amount || !form.description) return;
+    if (!form.account_id || form.amount === "" || !form.description) return;
     startTransition(async () => {
       await createBankTransaction({
         account_id: form.account_id,
         type: form.type,
-        amount: parseFloat(form.amount),
+        amount: form.amount as number,
         description: form.description,
         date: form.date,
       });
@@ -112,8 +115,8 @@ function QuickTransactionModal({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="text-xs text-zinc-400 mb-1 block">Valor (R$)</label>
-              <input required type="number" min="0.01" step="0.01" value={form.amount}
-                onChange={(e) => set("amount", e.target.value)}
+              <CurrencyInput value={form.amount}
+                onChange={(v) => setForm((f) => ({ ...f, amount: v }))} required
                 className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500" />
             </div>
             <div>

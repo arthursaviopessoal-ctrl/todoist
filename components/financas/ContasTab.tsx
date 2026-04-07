@@ -22,6 +22,7 @@ import {
 import type { RecurringBankTransaction } from "@/lib/actions/financas-actions";
 import { RECURRENCE_LABELS } from "@/lib/financas-constants";
 import type { BankAccount, BankTransaction } from "@/types/database";
+import { CurrencyInput } from "@/components/ui/CurrencyInput";
 
 const ACCOUNT_COLORS = [
   "#10b981", "#3b82f6", "#f59e0b", "#ef4444",
@@ -34,12 +35,16 @@ function fmt(v: number) {
 
 // ─── Shared form fields ───────────────────────────────────────────────────────
 
+const INPUT_CLS = "w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500";
+
 function AccountFields({
   form,
   set,
+  setMoney,
 }: {
-  form: { name: string; bank_name: string; checking_balance: string; investment_balance: string; color: string };
+  form: { name: string; bank_name: string; checking_balance: number | ""; investment_balance: number | ""; color: string };
   set: (k: string, v: string) => void;
+  setMoney: (k: "checking_balance" | "investment_balance", v: number | "") => void;
 }) {
   return (
     <>
@@ -47,28 +52,24 @@ function AccountFields({
         <div>
           <label className="text-xs text-zinc-400 mb-1 block">Nome da conta</label>
           <input required value={form.name} onChange={(e) => set("name", e.target.value)}
-            placeholder="Ex: Conta corrente"
-            className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500" />
+            placeholder="Ex: Conta corrente" className={INPUT_CLS} />
         </div>
         <div>
           <label className="text-xs text-zinc-400 mb-1 block">Banco</label>
           <input required value={form.bank_name} onChange={(e) => set("bank_name", e.target.value)}
-            placeholder="Ex: Nubank, Inter..."
-            className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500" />
+            placeholder="Ex: Nubank, Inter..." className={INPUT_CLS} />
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="text-xs text-zinc-400 mb-1 block">Saldo corrente (R$)</label>
-          <input type="number" step="0.01" value={form.checking_balance}
-            onChange={(e) => set("checking_balance", e.target.value)} placeholder="0.00"
-            className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500" />
+          <CurrencyInput value={form.checking_balance}
+            onChange={(v) => setMoney("checking_balance", v)} className={INPUT_CLS} />
         </div>
         <div>
           <label className="text-xs text-zinc-400 mb-1 block">Investimentos (R$)</label>
-          <input type="number" step="0.01" value={form.investment_balance}
-            onChange={(e) => set("investment_balance", e.target.value)} placeholder="0.00"
-            className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500" />
+          <CurrencyInput value={form.investment_balance}
+            onChange={(v) => setMoney("investment_balance", v)} className={INPUT_CLS} />
         </div>
       </div>
       <div>
@@ -89,16 +90,19 @@ function AccountFields({
 
 function AccountCreateModal({ onClose, onSave }: { onClose: () => void; onSave: () => void }) {
   const [, startTransition] = useTransition();
-  const [form, setForm] = useState({ name: "", bank_name: "", checking_balance: "", investment_balance: "", color: ACCOUNT_COLORS[1] });
+  const [form, setForm] = useState<{ name: string; bank_name: string; checking_balance: number | ""; investment_balance: number | ""; color: string }>(
+    { name: "", bank_name: "", checking_balance: "", investment_balance: "", color: ACCOUNT_COLORS[1] }
+  );
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
+  const setMoney = (k: "checking_balance" | "investment_balance", v: number | "") => setForm((f) => ({ ...f, [k]: v }));
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     startTransition(async () => {
       await createBankAccount({
         name: form.name, bank_name: form.bank_name,
-        checking_balance: parseFloat(form.checking_balance) || 0,
-        investment_balance: parseFloat(form.investment_balance) || 0,
+        checking_balance: form.checking_balance === "" ? 0 : form.checking_balance,
+        investment_balance: form.investment_balance === "" ? 0 : form.investment_balance,
         color: form.color,
       });
       onSave(); onClose();
@@ -113,7 +117,7 @@ function AccountCreateModal({ onClose, onSave }: { onClose: () => void; onSave: 
           <button onClick={onClose} className="text-zinc-500 hover:text-zinc-300"><X className="h-5 w-5" /></button>
         </div>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <AccountFields form={form} set={set} />
+          <AccountFields form={form} set={set} setMoney={setMoney} />
           <div className="flex justify-end gap-2 mt-1">
             <button type="button" onClick={onClose} className="px-4 py-2 text-sm text-zinc-400 hover:text-zinc-200">Cancelar</button>
             <button type="submit" className="px-4 py-2 rounded-lg bg-emerald-600 text-sm font-medium text-white hover:bg-emerald-500">Salvar</button>
@@ -130,22 +134,23 @@ function AccountEditModal({
   account, onClose, onSave,
 }: { account: BankAccount; onClose: () => void; onSave: () => void }) {
   const [, startTransition] = useTransition();
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<{ name: string; bank_name: string; checking_balance: number | ""; investment_balance: number | ""; color: string }>({
     name: account.name,
     bank_name: account.bank_name,
-    checking_balance: String(account.checking_balance),
-    investment_balance: String(account.investment_balance),
+    checking_balance: Number(account.checking_balance),
+    investment_balance: Number(account.investment_balance),
     color: account.color,
   });
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
+  const setMoney = (k: "checking_balance" | "investment_balance", v: number | "") => setForm((f) => ({ ...f, [k]: v }));
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     startTransition(async () => {
       await updateBankAccount(account.id, {
         name: form.name, bank_name: form.bank_name,
-        checking_balance: parseFloat(form.checking_balance) || 0,
-        investment_balance: parseFloat(form.investment_balance) || 0,
+        checking_balance: form.checking_balance === "" ? 0 : form.checking_balance,
+        investment_balance: form.investment_balance === "" ? 0 : form.investment_balance,
         color: form.color,
       });
       onSave(); onClose();
@@ -160,7 +165,7 @@ function AccountEditModal({
           <button onClick={onClose} className="text-zinc-500 hover:text-zinc-300"><X className="h-5 w-5" /></button>
         </div>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <AccountFields form={form} set={set} />
+          <AccountFields form={form} set={set} setMoney={setMoney} />
           <div className="flex justify-end gap-2 mt-1">
             <button type="button" onClick={onClose} className="px-4 py-2 text-sm text-zinc-400 hover:text-zinc-200">Cancelar</button>
             <button type="submit" className="px-4 py-2 rounded-lg bg-emerald-600 text-sm font-medium text-white hover:bg-emerald-500">Salvar</button>
@@ -180,7 +185,7 @@ function TransactionModal({
 }: { account: BankAccount; onClose: () => void; onSave: () => void }) {
   const [, startTransition] = useTransition();
   const [mode, setMode] = useState<TxMode>("out");
-  const [amount, setAmount] = useState("");
+  const [amount, setAmount] = useState<number | "">("");
   const [description, setDescription] = useState("");
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [isRecurring, setIsRecurring] = useState(false);
@@ -206,7 +211,7 @@ function TransactionModal({
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
-    const val = parseFloat(amount);
+    const val = amount === "" ? 0 : amount;
     if (!val || val <= 0) return;
 
     startTransition(async () => {
@@ -324,9 +329,8 @@ function TransactionModal({
                   </div>
                   <div>
                     <label className="text-xs text-zinc-400 mb-1 block">Valor (R$)</label>
-                    <input autoFocus required type="number" min="0.01" step="0.01" value={amount}
-                      onChange={(e) => setAmount(e.target.value)}
-                      className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500" />
+                    <CurrencyInput value={amount} onChange={setAmount} required
+                      className={INPUT_CLS} />
                   </div>
                 </div>
               )}
@@ -337,9 +341,7 @@ function TransactionModal({
           {(isTransfer || isRecurring) && (
             <div>
               <label className="text-xs text-zinc-400 mb-1 block">Valor (R$)</label>
-              <input autoFocus required type="number" min="0.01" step="0.01" value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500" />
+              <CurrencyInput value={amount} onChange={setAmount} required autoFocus className={INPUT_CLS} />
             </div>
           )}
 
