@@ -194,15 +194,39 @@ function MonthTable({
   month,
   year,
   rows,
+  todayRow,
   onAddTransaction,
 }: {
   month: number;
   year: number;
   rows: DailyRow[];
+  todayRow?: DailyRow;
   onAddTransaction: (date: string) => void;
 }) {
   const label = new Date(year, month - 1, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+  const totalEntries = rows.reduce((s, r) => s + r.totalEntries, 0);
+  const totalExits = rows.reduce((s, r) => s + r.totalExits, 0);
+
   return (
+    <div className="flex flex-col gap-2">
+      {/* Summary cards */}
+      <div className="grid grid-cols-3 gap-1.5">
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2">
+          <p className="text-[10px] text-zinc-500 mb-0.5">Entradas</p>
+          <p className="text-sm font-semibold text-emerald-400">{fmt(totalEntries)}</p>
+        </div>
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2">
+          <p className="text-[10px] text-zinc-500 mb-0.5">Saídas</p>
+          <p className="text-sm font-semibold text-red-400">{fmt(totalExits)}</p>
+        </div>
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2">
+          <p className="text-[10px] text-zinc-500 mb-0.5">Diário hoje</p>
+          <p className="text-sm font-semibold text-zinc-200">
+            {todayRow?.dailyRate != null ? fmt(todayRow.dailyRate) : "—"}
+          </p>
+        </div>
+      </div>
+
     <div className="rounded-2xl border border-zinc-800 bg-zinc-900 overflow-hidden flex flex-col">
       {/* Month header */}
       <div className="border-b border-zinc-700 bg-zinc-800/60 px-3 py-2">
@@ -224,6 +248,7 @@ function MonthTable({
           ))}
         </tbody>
       </table>
+    </div>
     </div>
   );
 }
@@ -322,8 +347,6 @@ export function DailyTab() {
   });
   const rangeLabel = `${startLabel} – ${endLabel}`;
 
-  const totalEntries = rows.reduce((s, r) => s + r.totalEntries, 0);
-  const totalExits = rows.reduce((s, r) => s + r.totalExits, 0);
   const todayRow = rows.find((r) => r.isToday);
 
   // Color legend
@@ -369,24 +392,6 @@ export function DailyTab() {
         </div>
       </div>
 
-      {/* Summary cards */}
-      <div className="grid grid-cols-3 gap-3">
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3">
-          <p className="text-xs text-zinc-500 mb-0.5">Entradas (período)</p>
-          <p className="text-base font-semibold text-emerald-400">{fmt(totalEntries)}</p>
-        </div>
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3">
-          <p className="text-xs text-zinc-500 mb-0.5">Saídas (período)</p>
-          <p className="text-base font-semibold text-red-400">{fmt(totalExits)}</p>
-        </div>
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3">
-          <p className="text-xs text-zinc-500 mb-0.5">Diário hoje</p>
-          <p className="text-base font-semibold text-zinc-200">
-            {todayRow?.dailyRate != null ? fmt(todayRow.dailyRate) : "—"}
-          </p>
-        </div>
-      </div>
-
       {/* 3 tables side by side */}
       <div className="grid grid-cols-3 gap-3 items-start">
         {monthGroups.map((g) => (
@@ -395,6 +400,7 @@ export function DailyTab() {
             month={g.month}
             year={g.year}
             rows={g.rows}
+            todayRow={g.rows.find((r) => r.isToday)}
             onAddTransaction={setQuickDate}
           />
         ))}
