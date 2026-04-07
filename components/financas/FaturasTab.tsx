@@ -10,9 +10,11 @@ import {
   deleteBill,
   payBill,
   unpayBill,
+  getAllCategories,
 } from "@/lib/actions/financas-actions";
+import type { UserCategory } from "@/lib/actions/financas-actions";
 import type { BillWithPayments, Bill, BankAccount, CreditCard as CreditCardType } from "@/types/database";
-import { PURCHASE_CATEGORIES, PURCHASE_CATEGORY_LABELS, BILL_RECURRENCE_LABELS } from "@/types/database";
+import { BILL_RECURRENCE_LABELS } from "@/types/database";
 import { CurrencyInput } from "@/components/ui/CurrencyInput";
 
 const INPUT_CLS = "w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500";
@@ -31,10 +33,12 @@ function BillForm({
   onClose,
   onSave,
   cards,
+  categories,
 }: {
   onClose: () => void;
   onSave: () => void;
   cards: CreditCardType[];
+  categories: UserCategory[];
 }) {
   const [, startTransition] = useTransition();
   const [isCardBill, setIsCardBill] = useState(false);
@@ -112,8 +116,8 @@ function BillForm({
                   <label className="text-xs text-zinc-400 mb-1 block">Categoria</label>
                   <select value={form.category} onChange={(e) => set("category", e.target.value)}
                     className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500">
-                    {PURCHASE_CATEGORIES.map((c) => (
-                      <option key={c} value={c}>{PURCHASE_CATEGORY_LABELS[c]}</option>
+                    {categories.map((c) => (
+                      <option key={c.key} value={c.key}>{c.label}</option>
                     ))}
                   </select>
                 </div>
@@ -237,6 +241,7 @@ function BillRow({
   year,
   accounts,
   cardTotal,
+  categories,
   onRefresh,
 }: {
   bill: BillWithPayments;
@@ -244,6 +249,7 @@ function BillRow({
   year: number;
   accounts: BankAccount[];
   cardTotal: number;
+  categories: UserCategory[];
   onRefresh: () => void;
 }) {
   const [showPay, setShowPay] = useState(false);
@@ -255,7 +261,7 @@ function BillRow({
   const isPaid = payment?.is_paid ?? false;
   const isCardBill = !!bill.card_id;
   const displayAmount = isCardBill ? cardTotal : Number(bill.amount);
-  const categoryLabel = PURCHASE_CATEGORY_LABELS[bill.category as keyof typeof PURCHASE_CATEGORY_LABELS] ?? bill.category;
+  const categoryLabel = categories.find((c) => c.key === bill.category)?.label ?? bill.category;
 
   function handleUnpay() {
     startTransition(async () => {
@@ -328,7 +334,7 @@ function BillRow({
           onClose={() => setShowPay(false)} onSave={onRefresh} />
       )}
       {showEdit && (
-        <BillEditForm bill={bill} onClose={() => setShowEdit(false)} onSave={onRefresh} />
+        <BillEditForm bill={bill} categories={categories} onClose={() => setShowEdit(false)} onSave={onRefresh} />
       )}
     </>
   );
@@ -336,7 +342,7 @@ function BillRow({
 
 // ─── Bill Edit Form ───────────────────────────────────────────────────────────
 
-function BillEditForm({ bill, onClose, onSave }: { bill: BillWithPayments; onClose: () => void; onSave: () => void }) {
+function BillEditForm({ bill, categories, onClose, onSave }: { bill: BillWithPayments; categories: UserCategory[]; onClose: () => void; onSave: () => void }) {
   const [, startTransition] = useTransition();
   const [form, setForm] = useState<{
     name: string; category: string; amount: number | ""; due_day: string; recurrence: Bill["recurrence"];
@@ -384,7 +390,7 @@ function BillEditForm({ bill, onClose, onSave }: { bill: BillWithPayments; onClo
               <label className="text-xs text-zinc-400 mb-1 block">Categoria</label>
               <select value={form.category} onChange={(e) => set("category", e.target.value)}
                 className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500">
-                {PURCHASE_CATEGORIES.map((c) => <option key={c} value={c}>{PURCHASE_CATEGORY_LABELS[c]}</option>)}
+                {categories.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
               </select>
             </div>
             <div>
@@ -433,7 +439,10 @@ export function FaturasTab({
   const [cardTotals, setCardTotals] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
+  const [categories, setCategories] = useState<UserCategory[]>([]);
   const [, startTransition] = useTransition();
+
+  useEffect(() => { getAllCategories().then(setCategories); }, []);
 
   const load = useCallback((m: number, y: number) => {
     startTransition(async () => {
@@ -523,6 +532,7 @@ export function FaturasTab({
               year={year}
               accounts={accounts}
               cardTotal={bill.card_id ? (cardTotals[bill.card_id] ?? 0) : 0}
+              categories={categories}
               onRefresh={() => load(month, year)}
             />
           ))}
@@ -532,6 +542,7 @@ export function FaturasTab({
       {showForm && (
         <BillForm
           cards={cards}
+          categories={categories}
           onClose={() => setShowForm(false)}
           onSave={() => load(month, year)}
         />

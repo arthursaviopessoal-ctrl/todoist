@@ -13,9 +13,10 @@ import {
   createCardPurchase,
   updateCardPurchase,
   deleteCardPurchase,
+  getAllCategories,
 } from "@/lib/actions/financas-actions";
+import type { UserCategory } from "@/lib/actions/financas-actions";
 import type { CreditCard as CreditCardType, CreditCardWithPurchases, CardPurchase } from "@/types/database";
-import { PURCHASE_CATEGORY_LABELS, PURCHASE_CATEGORIES } from "@/types/database";
 
 const CARD_COLORS = [
   "#10b981", "#3b82f6", "#f59e0b", "#ef4444",
@@ -172,11 +173,13 @@ function CardForm({ onClose, onSave }: { onClose: () => void; onSave: () => void
 function PurchaseForm({
   cardId,
   editing,
+  categories,
   onClose,
   onSave,
 }: {
   cardId: string;
   editing?: CardPurchase;
+  categories: UserCategory[];
   onClose: () => void;
   onSave: () => void;
 }) {
@@ -261,8 +264,8 @@ function PurchaseForm({
               <label className="text-xs text-zinc-400 mb-1 block">Categoria</label>
               <select value={form.category} onChange={(e) => set("category", e.target.value)}
                 className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500">
-                {PURCHASE_CATEGORIES.map((c) => (
-                  <option key={c} value={c}>{PURCHASE_CATEGORY_LABELS[c]}</option>
+                {categories.map((c) => (
+                  <option key={c.key} value={c.key}>{c.label}</option>
                 ))}
               </select>
             </div>
@@ -317,6 +320,7 @@ function CardDetail({
   month,
   year,
   outstanding,
+  categories,
   onBack,
   onRefresh,
 }: {
@@ -324,6 +328,7 @@ function CardDetail({
   month: number;
   year: number;
   outstanding: number;
+  categories: UserCategory[];
   onBack: () => void;
   onRefresh: () => void;
 }) {
@@ -398,7 +403,7 @@ function CardDetail({
       ) : (
         <div className="flex flex-col gap-2">
           {card.purchases.map((p) => (
-            <PurchaseRow key={p.id} purchase={p} onDelete={handleDelete} onEdit={setEditingPurchase} />
+            <PurchaseRow key={p.id} purchase={p} categories={categories} onDelete={handleDelete} onEdit={setEditingPurchase} />
           ))}
           <div className="flex justify-between items-center px-4 py-2.5 rounded-xl bg-zinc-800/60 mt-1">
             <span className="text-sm font-medium text-zinc-300">Total da fatura</span>
@@ -408,10 +413,10 @@ function CardDetail({
       )}
 
       {showPurchaseForm && (
-        <PurchaseForm cardId={card.id} onClose={() => setShowPurchaseForm(false)} onSave={onRefresh} />
+        <PurchaseForm cardId={card.id} categories={categories} onClose={() => setShowPurchaseForm(false)} onSave={onRefresh} />
       )}
       {editingPurchase && (
-        <PurchaseForm cardId={card.id} editing={editingPurchase} onClose={() => setEditingPurchase(null)} onSave={onRefresh} />
+        <PurchaseForm cardId={card.id} editing={editingPurchase} categories={categories} onClose={() => setEditingPurchase(null)} onSave={onRefresh} />
       )}
     </div>
   );
@@ -419,15 +424,17 @@ function CardDetail({
 
 function PurchaseRow({
   purchase: p,
+  categories,
   onDelete,
   onEdit,
 }: {
   purchase: CardPurchase;
+  categories: UserCategory[];
   onDelete: (id: string) => void;
   onEdit: (p: CardPurchase) => void;
 }) {
   const [confirm, setConfirm] = useState(false);
-  const categoryLabel = PURCHASE_CATEGORY_LABELS[p.category as keyof typeof PURCHASE_CATEGORY_LABELS] ?? p.category;
+  const categoryLabel = categories.find((c) => c.key === p.category)?.label ?? p.category;
   const dateStr = new Date(p.purchase_date + "T00:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
 
   return (
@@ -480,6 +487,7 @@ export function CartoesTab({ cards }: { cards: CreditCardType[] }) {
   const [outstandingMap, setOutstandingMap] = useState<Record<string, number>>({});
   const [showForm, setShowForm] = useState(false);
   const [localCards, setLocalCards] = useState(cards);
+  const [categories, setCategories] = useState<UserCategory[]>([]);
   const [, startTransition] = useTransition();
 
   // Load outstanding balances for all cards
@@ -494,7 +502,10 @@ export function CartoesTab({ cards }: { cards: CreditCardType[] }) {
   }
 
   // Initial load
-  useEffect(() => { loadOutstandingBalances(cards); }, []);
+  useEffect(() => {
+    loadOutstandingBalances(cards);
+    getAllCategories().then(setCategories);
+  }, []);
 
   function navigateMonth(dir: 1 | -1) {
     const d = new Date(year, month - 1 + dir, 1);
@@ -540,6 +551,7 @@ export function CartoesTab({ cards }: { cards: CreditCardType[] }) {
         month={month}
         year={year}
         outstanding={selectedOutstanding}
+        categories={categories}
         onBack={() => setSelectedCard(null)}
         onRefresh={() => loadCard(selectedCard.id)}
       />
