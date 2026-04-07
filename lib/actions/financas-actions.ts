@@ -251,20 +251,9 @@ export async function createBankTransaction(data: {
   const { error: txError } = await db.from("bank_transactions").insert(data);
   if (txError) return { error: txError.message };
 
-  // Update checking_balance
-  const { data: account } = await db
-    .from("bank_accounts")
-    .select("checking_balance")
-    .eq("id", data.account_id)
-    .single();
-
-  if (account) {
-    const delta = data.type === "in" ? data.amount : -data.amount;
-    await db
-      .from("bank_accounts")
-      .update({ checking_balance: Number(account.checking_balance) + delta })
-      .eq("id", data.account_id);
-  }
+  // Atomic balance update — no race condition
+  const delta = data.type === "in" ? data.amount : -data.amount;
+  await db.rpc("adjust_checking_balance", { p_account_id: data.account_id, p_delta: delta });
 
   revalidatePath("/financas");
   return { success: true };
@@ -276,20 +265,9 @@ export async function deleteBankTransaction(id: string, accountId: string, type:
 
   await db.from("bank_transactions").delete().eq("id", id);
 
-  // Reverse the balance effect
-  const { data: account } = await db
-    .from("bank_accounts")
-    .select("checking_balance")
-    .eq("id", accountId)
-    .single();
-
-  if (account) {
-    const delta = type === "in" ? -amount : amount;
-    await db
-      .from("bank_accounts")
-      .update({ checking_balance: Number(account.checking_balance) + delta })
-      .eq("id", accountId);
-  }
+  // Reverse atomically
+  const delta = type === "in" ? -amount : amount;
+  await db.rpc("adjust_checking_balance", { p_account_id: accountId, p_delta: delta });
 
   revalidatePath("/financas");
   return { success: true };
@@ -344,6 +322,79 @@ export async function deleteRecurringTransaction(id: string) {
   await db.from("recurring_bank_transactions").update({ is_active: false }).eq("id", id);
   revalidatePath("/financas");
   return { success: true };
+}
+
+/** Check if a recurring transaction should fire on a given date */
+function recurringDueOn(rec: RecurringBankTransaction, date: Date): boolean {
+  if (date.getDate() !== rec.day_of_month) return false;
+
+  // Don't process before creation date
+  const created = new Date(rec.created_at);
+  if (date < created) return false;
+
+  const intervals: Record<RecurringBankTransaction["recurrence"], number> = {
+    monthly: 1, bimonthly: 2, quarterly: 3, semiannual: 6, annual: 12,
+  };
+  const interval = intervals[rec.recurrence] ?? 1;
+  const monthsElapsed =
+    (date.getFullYear() - created.getFullYear()) * 12 +
+    (date.getMonth() - created.getMonth());
+  return monthsElapsed % interval === 0;
+}
+
+/**
+ * Process recurring bank transactions that are due today.
+ * Safe to call multiple times — idempotent via last_processed_date.
+ */
+export async function processRecurringTransactions(accountId: string): Promise<number> {
+  const supabase = await createClient();
+  const db = supabase as any;
+
+  const today = new Date();
+  const todayStr = today.toISOString().slice(0, 10);
+
+  const { data: recs } = await db
+    .from("recurring_bank_transactions")
+    .select("*")
+    .eq("account_id", accountId)
+    .eq("is_active", true);
+
+  if (!recs || recs.length === 0) return 0;
+
+  let processed = 0;
+  for (const rec of recs as (RecurringBankTransaction & { last_processed_date: string | null })[]) {
+    // Skip if already processed today
+    if (rec.last_processed_date === todayStr) continue;
+
+    // Check if due today
+    if (!recurringDueOn(rec, today)) continue;
+
+    // Create the transaction
+    const { error } = await db.from("bank_transactions").insert({
+      account_id: rec.account_id,
+      type: rec.type,
+      amount: rec.amount,
+      description: rec.description,
+      date: todayStr,
+    });
+
+    if (error) continue;
+
+    // Atomic balance update
+    const delta = rec.type === "in" ? rec.amount : -rec.amount;
+    await db.rpc("adjust_checking_balance", { p_account_id: rec.account_id, p_delta: delta });
+
+    // Mark as processed
+    await db
+      .from("recurring_bank_transactions")
+      .update({ last_processed_date: todayStr })
+      .eq("id", rec.id);
+
+    processed++;
+  }
+
+  if (processed > 0) revalidatePath("/financas");
+  return processed;
 }
 
 /** Move money between checking_balance and investment_balance within the same account */

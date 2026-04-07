@@ -137,6 +137,12 @@ alter table bank_transactions
 alter table card_purchases add column if not exists is_recurring boolean not null default false;
 
 -- Categorias personalizadas do usuário
+-- Função atômica para ajustar checking_balance (evita race condition de read-then-write)
+create or replace function adjust_checking_balance(p_account_id uuid, p_delta numeric)
+returns void language sql security definer as $$
+  update bank_accounts set checking_balance = checking_balance + p_delta where id = p_account_id;
+$$;
+
 -- Entradas/saídas recorrentes bancárias (ex: salários fixos de clientes)
 create table if not exists recurring_bank_transactions (
   id uuid primary key default gen_random_uuid(),
@@ -148,6 +154,7 @@ create table if not exists recurring_bank_transactions (
   recurrence text not null default 'monthly'
     check (recurrence in ('monthly','bimonthly','quarterly','semiannual','annual')),
   is_active boolean not null default true,
+  last_processed_date date,
   created_at timestamptz default now()
 );
 

@@ -17,6 +17,7 @@ import {
   getRecurringTransactions,
   createRecurringTransaction,
   deleteRecurringTransaction,
+  processRecurringTransactions,
 } from "@/lib/actions/financas-actions";
 import type { RecurringBankTransaction } from "@/lib/actions/financas-actions";
 import { RECURRENCE_LABELS } from "@/lib/financas-constants";
@@ -467,14 +468,31 @@ function AccountDetail({
   }
 
   useEffect(() => {
-    loadData();
+    // Process any recurring transactions due today, then refresh
+    startTransition(async () => {
+      const processed = await processRecurringTransactions(account.id);
+      if (processed > 0) {
+        onRefresh(); // update account balance in parent
+      }
+      const [txns, recs] = await Promise.all([
+        getBankTransactions(account.id),
+        getRecurringTransactions(account.id),
+      ]);
+      setTransactions(txns);
+      setRecurring(recs);
+    });
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [account.id, account.checking_balance, account.investment_balance]);
+  }, [account.id]);
 
   function handleDeleteTx(tx: BankTransaction) {
     startTransition(async () => {
       await deleteBankTransaction(tx.id, tx.account_id, tx.type, Number(tx.amount));
-      loadData();
+      const [txns, recs] = await Promise.all([
+        getBankTransactions(account.id),
+        getRecurringTransactions(account.id),
+      ]);
+      setTransactions(txns);
+      setRecurring(recs);
       onRefresh();
     });
   }
@@ -482,7 +500,8 @@ function AccountDetail({
   function handleDeleteRecurring(id: string) {
     startTransition(async () => {
       await deleteRecurringTransaction(id);
-      loadData();
+      const recs = await getRecurringTransactions(account.id);
+      setRecurring(recs);
     });
   }
 
@@ -553,7 +572,15 @@ function AccountDetail({
       )}
 
       {showTxModal && (
-        <TransactionModal account={account} onClose={() => setShowTxModal(false)} onSave={() => { loadData(); onRefresh(); }} />
+        <TransactionModal account={account} onClose={() => setShowTxModal(false)} onSave={async () => {
+          const [txns, recs] = await Promise.all([
+            getBankTransactions(account.id),
+            getRecurringTransactions(account.id),
+          ]);
+          setTransactions(txns);
+          setRecurring(recs);
+          onRefresh();
+        }} />
       )}
       {showEditModal && (
         <AccountEditModal account={account} onClose={() => setShowEditModal(false)} onSave={onRefresh} />
