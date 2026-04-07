@@ -165,6 +165,28 @@ export async function updateCardPurchase(
   return { success: true };
 }
 
+/** Fix installment_amount for all purchases where it was incorrectly set to total_amount */
+export async function fixInstallmentAmounts(): Promise<{ fixed: number }> {
+  const supabase = await createClient();
+  const db = supabase as any;
+  const { data: purchases } = await db.from("card_purchases").select("id, total_amount, installments_count, installment_amount, is_installment");
+  if (!purchases) return { fixed: 0 };
+
+  let fixed = 0;
+  for (const p of purchases) {
+    const expectedAmount = Number(p.total_amount) / Math.max(Number(p.installments_count), 1);
+    const actualAmount = Number(p.installment_amount);
+    // If the difference is more than 1 cent, it was incorrectly set
+    if (Math.abs(actualAmount - expectedAmount) > 0.01) {
+      await db.from("card_purchases").update({ installment_amount: expectedAmount }).eq("id", p.id);
+      fixed++;
+    }
+  }
+
+  revalidatePath("/financas");
+  return { fixed };
+}
+
 export async function deleteCardPurchase(id: string) {
   const supabase = await createClient();
   const db = supabase as any;

@@ -14,6 +14,7 @@ import {
   updateCardPurchase,
   deleteCardPurchase,
   getAllCategories,
+  fixInstallmentAmounts,
 } from "@/lib/actions/financas-actions";
 import type { UserCategory } from "@/lib/actions/financas-actions";
 import type { CreditCard as CreditCardType, CreditCardWithPurchases, CardPurchase } from "@/types/database";
@@ -226,7 +227,7 @@ function PurchaseForm({
         is_installment: form.is_installment,
         is_recurring: form.is_recurring,
         installments_count: form.is_recurring ? 999 : count,
-        installment_amount: totalNum,
+        installment_amount: installmentAmount,
         purchase_date: form.purchase_date,
       };
       if (editing) {
@@ -501,9 +502,9 @@ export function CartoesTab({ cards }: { cards: CreditCardType[] }) {
     });
   }
 
-  // Initial load
+  // Initial load + fix any incorrectly stored installment_amount values
   useEffect(() => {
-    loadOutstandingBalances(cards);
+    fixInstallmentAmounts().then(() => loadOutstandingBalances(cards));
     getAllCategories().then(setCategories);
   }, []);
 
