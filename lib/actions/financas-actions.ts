@@ -560,6 +560,96 @@ export async function unpayBill(billId: string, month: number, year: number) {
   return { success: true };
 }
 
+// ─── Home Data ────────────────────────────────────────────────────────────────
+
+export interface FinancasHomeData {
+  totalChecking: number;
+  totalInvestment: number;
+  monthlyCardTotal: number;
+  monthlyBillTotal: number;
+  unpaidBills: BillWithPayments[];
+  recentPurchases: (CardPurchase & { card_name: string; card_color: string })[];
+}
+
+export async function getFinancasHomeData(): Promise<FinancasHomeData> {
+  const supabase = await createClient();
+  const db = supabase as any;
+
+  const now = new Date();
+  const currentMonth = now.getMonth() + 1;
+  const currentYear = now.getFullYear();
+
+  const [
+    { data: accounts },
+    { data: allCards },
+    { data: allPurchases },
+    { data: allBills },
+    { data: allPayments },
+  ] = await Promise.all([
+    db.from("bank_accounts").select("checking_balance, investment_balance"),
+    db.from("credit_cards").select("id, name, color, best_purchase_day"),
+    db.from("card_purchases").select("*").order("created_at", { ascending: false }).limit(100),
+    db.from("bills").select("*, credit_cards(id, name, color)").eq("is_active", true),
+    db.from("bill_payments").select("*").eq("month", currentMonth).eq("year", currentYear),
+  ]);
+
+  const totalChecking = (accounts ?? []).reduce((s: number, a: any) => s + Number(a.checking_balance), 0);
+  const totalInvestment = (accounts ?? []).reduce((s: number, a: any) => s + Number(a.investment_balance), 0);
+
+  // Card total for current month
+  const cards: any[] = allCards ?? [];
+  const purchases: CardPurchase[] = allPurchases ?? [];
+  const cardBestDayMap = new Map(cards.map((c: any) => [c.id, c.best_purchase_day]));
+
+  const monthlyCardTotal = purchases.reduce((sum, p) => {
+    const bestDay = cardBestDayMap.get(p.card_id) ?? 10;
+    const months = getInstallmentMonths(p.purchase_date, bestDay, p.installments_count);
+    const inMonth = months.some((bm) => bm.month === currentMonth && bm.year === currentYear);
+    return inMonth ? sum + Number(p.installment_amount) : sum;
+  }, 0);
+
+  // Bills for current month
+  const bills: any[] = (allBills ?? []).filter((b: any) => billAppearsInMonth(b, currentMonth, currentYear));
+  const payments: BillPayment[] = allPayments ?? [];
+
+  const monthlyBillTotal = bills.reduce((sum: number, b: any) => sum + Number(b.amount), 0);
+
+  const unpaidBills: BillWithPayments[] = bills
+    .map((b: any) => {
+      const payment = payments.find((p) => p.bill_id === b.id) ?? null;
+      const card = b.credit_cards ?? null;
+      return {
+        ...b,
+        card,
+        payments: payment ? [payment] : [],
+      };
+    })
+    .filter((b: any) => {
+      const p = b.payments[0];
+      return !p || !p.is_paid;
+    });
+
+  // Last 5 purchases with card info
+  const cardMap = new Map(cards.map((c: any) => [c.id, c]));
+  const recentPurchases = purchases.slice(0, 5).map((p) => {
+    const card = cardMap.get(p.card_id) as any;
+    return {
+      ...p,
+      card_name: card?.name ?? "Cartão",
+      card_color: card?.color ?? "#10b981",
+    };
+  });
+
+  return {
+    totalChecking,
+    totalInvestment,
+    monthlyCardTotal,
+    monthlyBillTotal,
+    unpaidBills,
+    recentPurchases,
+  };
+}
+
 // ─── Timeline ─────────────────────────────────────────────────────────────────
 
 export interface MonthData {

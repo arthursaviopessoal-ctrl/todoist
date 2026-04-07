@@ -1,16 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { CreditCard, Landmark, FileText, TrendingUp } from "lucide-react";
+import { LayoutDashboard, CreditCard, Landmark, FileText, TrendingUp } from "lucide-react";
+import { HomeTab } from "./HomeTab";
 import { CartoesTab } from "./CartoesTab";
 import { ContasTab } from "./ContasTab";
 import { FaturasTab } from "./FaturasTab";
 import { TimelineTab } from "./TimelineTab";
 import type { CreditCard as CreditCardType, BankAccount } from "@/types/database";
 
-type Tab = "cartoes" | "contas" | "faturas" | "timeline";
+type Tab = "home" | "cartoes" | "contas" | "faturas" | "timeline";
 
 const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
+  { id: "home", label: "Visão Geral", icon: LayoutDashboard },
   { id: "cartoes", label: "Cartões", icon: CreditCard },
   { id: "contas", label: "Contas Bancárias", icon: Landmark },
   { id: "faturas", label: "Contas a Vencer", icon: FileText },
@@ -23,7 +25,7 @@ interface FinancasViewProps {
 }
 
 export function FinancasView({ cards, accounts }: FinancasViewProps) {
-  const [activeTab, setActiveTab] = useState<Tab>("cartoes");
+  const [activeTab, setActiveTab] = useState<Tab>("home");
 
   return (
     <div className="flex h-full flex-col">
@@ -51,6 +53,7 @@ export function FinancasView({ cards, accounts }: FinancasViewProps) {
       </div>
 
       <div className="flex-1 overflow-y-auto p-6">
+        {activeTab === "home" && <HomeTab />}
         {activeTab === "cartoes" && <CartoesTab cards={cards} />}
         {activeTab === "contas" && <ContasTab accounts={accounts} />}
         {activeTab === "faturas" && <FaturasTab accounts={accounts} cards={cards} />}

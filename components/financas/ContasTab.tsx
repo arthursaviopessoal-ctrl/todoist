@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Plus, Landmark, Trash2, X, Check, ArrowDownLeft, ArrowUpRight, ChevronRight, TrendingUp } from "lucide-react";
+import { Plus, Landmark, Trash2, X, Check, ArrowDownLeft, ArrowUpRight, ChevronRight, TrendingUp, Pencil } from "lucide-react";
 import {
   getBankTransactions,
   createBankAccount,
+  updateBankAccount,
   deleteBankAccount,
   createBankTransaction,
   deleteBankTransaction,
@@ -84,6 +85,97 @@ function AccountForm({ onClose, onSave }: { onClose: () => void; onSave: () => v
               <label className="text-xs text-zinc-400 mb-1 block">Investimentos (R$)</label>
               <input type="number" step="0.01" value={form.investment_balance} onChange={(e) => set("investment_balance", e.target.value)}
                 placeholder="0.00"
+                className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500" />
+            </div>
+          </div>
+          <div>
+            <label className="text-xs text-zinc-400 mb-1 block">Cor</label>
+            <div className="flex gap-2 flex-wrap">
+              {ACCOUNT_COLORS.map((c) => (
+                <button key={c} type="button" onClick={() => set("color", c)}
+                  className="h-7 w-7 rounded-full border-2 transition-all"
+                  style={{ backgroundColor: c, borderColor: form.color === c ? "#fff" : "transparent" }} />
+              ))}
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 mt-1">
+            <button type="button" onClick={onClose} className="px-4 py-2 text-sm text-zinc-400 hover:text-zinc-200 transition-colors">Cancelar</button>
+            <button type="submit" className="px-4 py-2 rounded-lg bg-emerald-600 text-sm font-medium text-white hover:bg-emerald-500 transition-colors">Salvar</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ─── Account Edit Form ────────────────────────────────────────────────────────
+
+function AccountEditForm({
+  account,
+  onClose,
+  onSave,
+}: {
+  account: BankAccount;
+  onClose: () => void;
+  onSave: () => void;
+}) {
+  const [, startTransition] = useTransition();
+  const [form, setForm] = useState({
+    name: account.name,
+    bank_name: account.bank_name,
+    checking_balance: String(account.checking_balance),
+    investment_balance: String(account.investment_balance),
+    color: account.color,
+  });
+
+  function set(key: string, value: string) {
+    setForm((f) => ({ ...f, [key]: value }));
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    startTransition(async () => {
+      await updateBankAccount(account.id, {
+        name: form.name,
+        bank_name: form.bank_name,
+        checking_balance: parseFloat(form.checking_balance) || 0,
+        investment_balance: parseFloat(form.investment_balance) || 0,
+        color: form.color,
+      });
+      onSave();
+      onClose();
+    });
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+      <div className="w-full max-w-md rounded-2xl border border-zinc-700 bg-zinc-900 p-6 shadow-2xl">
+        <div className="flex items-center justify-between mb-5">
+          <h3 className="text-base font-semibold text-zinc-100">Editar conta bancária</h3>
+          <button onClick={onClose} className="text-zinc-500 hover:text-zinc-300"><X className="h-5 w-5" /></button>
+        </div>
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs text-zinc-400 mb-1 block">Nome da conta</label>
+              <input required value={form.name} onChange={(e) => set("name", e.target.value)}
+                className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500" />
+            </div>
+            <div>
+              <label className="text-xs text-zinc-400 mb-1 block">Banco</label>
+              <input required value={form.bank_name} onChange={(e) => set("bank_name", e.target.value)}
+                className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500" />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs text-zinc-400 mb-1 block">Saldo em conta (R$)</label>
+              <input type="number" step="0.01" value={form.checking_balance} onChange={(e) => set("checking_balance", e.target.value)}
+                className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500" />
+            </div>
+            <div>
+              <label className="text-xs text-zinc-400 mb-1 block">Investimentos (R$)</label>
+              <input type="number" step="0.01" value={form.investment_balance} onChange={(e) => set("investment_balance", e.target.value)}
                 className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500" />
             </div>
           </div>
@@ -198,6 +290,7 @@ function AccountDetail({
   const [transactions, setTransactions] = useState<BankTransaction[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [showForm, setShowForm] = useState(false);
+  const [showEditForm, setShowEditForm] = useState(false);
   const [, startTransition] = useTransition();
 
   function loadTransactions() {
@@ -230,6 +323,11 @@ function AccountDetail({
             <h3 className="font-semibold text-zinc-100">{account.name}</h3>
             <p className="text-xs text-zinc-500 mt-0.5">{account.bank_name}</p>
           </div>
+          <button
+            onClick={() => setShowEditForm(true)}
+            className="text-zinc-600 hover:text-zinc-300 transition-colors p-1">
+            <Pencil className="h-4 w-4" />
+          </button>
         </div>
         <div className="grid grid-cols-2 gap-4">
           <div className="rounded-xl bg-zinc-800/60 px-4 py-3">
@@ -268,6 +366,14 @@ function AccountDetail({
           accountId={account.id}
           onClose={() => setShowForm(false)}
           onSave={() => { loadTransactions(); onRefresh(); }}
+        />
+      )}
+
+      {showEditForm && (
+        <AccountEditForm
+          account={account}
+          onClose={() => setShowEditForm(false)}
+          onSave={onRefresh}
         />
       )}
     </div>
