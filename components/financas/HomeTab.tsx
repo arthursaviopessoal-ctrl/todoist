@@ -1,18 +1,246 @@
 "use client";
 
 import { useState, useEffect, useCallback, useTransition } from "react";
-import { Wallet, TrendingDown, AlertCircle, ShoppingBag, TrendingUp, Settings, X, Check, Pencil, Plus, Trash2 } from "lucide-react";
+import { Wallet, TrendingDown, AlertCircle, ShoppingBag, TrendingUp, Settings, X, Check, Pencil, Plus, Trash2, ArrowDownLeft, ArrowUpRight, CreditCard } from "lucide-react";
 import {
   getFinancasHomeData,
   getAllCategories,
   upsertUserCategory,
   deleteUserCategory,
+  getBankAccounts,
+  createBankTransaction,
+  createCardPurchase,
+  getCreditCards,
 } from "@/lib/actions/financas-actions";
+import type { UserCategory } from "@/lib/actions/financas-actions";
 import { DEFAULT_CATEGORIES } from "@/lib/financas-constants";
-import type { FinancasHomeData, UserCategory } from "@/lib/actions/financas-actions";
+import type { FinancasHomeData } from "@/lib/actions/financas-actions";
+import type { BankAccount, CreditCard as CreditCardType } from "@/types/database";
+import { CurrencyInput } from "@/components/ui/CurrencyInput";
 
 function fmt(value: number) {
   return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
+const INPUT_CLS = "w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500";
+
+// ─── Quick Add Modal ──────────────────────────────────────────────────────────
+
+type QuickMode = "in" | "debit" | "card";
+
+function QuickAddModal({
+  onClose,
+  onSave,
+}: {
+  onClose: () => void;
+  onSave: () => void;
+}) {
+  const [, startTransition] = useTransition();
+  const [mode, setMode] = useState<QuickMode>("debit");
+  const [accounts, setAccounts] = useState<BankAccount[]>([]);
+  const [cards, setCards] = useState<CreditCardType[]>([]);
+  const [categories, setCategories] = useState<UserCategory[]>([]);
+
+  // Debit / Entrada fields
+  const [accountId, setAccountId] = useState("");
+  const [amount, setAmount] = useState<number | "">("");
+  const [description, setDescription] = useState("");
+  const [category, setCategory] = useState("outro");
+  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+
+  // Card fields
+  const [cardId, setCardId] = useState("");
+  const [cardCategory, setCardCategory] = useState("outro");
+  const [cardAmount, setCardAmount] = useState<number | "">("");
+  const [cardName, setCardName] = useState("");
+  const [cardDate, setCardDate] = useState(new Date().toISOString().slice(0, 10));
+  const [isInstallment, setIsInstallment] = useState(false);
+  const [installments, setInstallments] = useState("1");
+
+  useEffect(() => {
+    Promise.all([getBankAccounts(), getAllCategories()]).then(([accs, cats]) => {
+      setAccounts(accs);
+      setCategories(cats);
+      if (accs.length > 0) setAccountId(accs[0].id);
+    });
+  }, []);
+
+  // Fetch cards when card mode is selected
+  useEffect(() => {
+    if (mode === "card" && cards.length === 0) {
+      getCreditCards().then((c) => {
+        setCards(c);
+        if (c.length > 0) setCardId(c[0].id);
+      });
+    }
+  }, [mode]);
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    startTransition(async () => {
+      if (mode === "in" || mode === "debit") {
+        if (!accountId || amount === "") return;
+        await createBankTransaction({
+          account_id: accountId,
+          type: mode === "in" ? "in" : "out",
+          amount: amount as number,
+          description,
+          date,
+          category: mode === "debit" ? category : "outro",
+        });
+      } else if (mode === "card") {
+        if (!cardId || cardAmount === "" || !cardName) return;
+        const total = cardAmount as number;
+        const count = isInstallment ? Math.max(parseInt(installments) || 1, 1) : 1;
+        await createCardPurchase({
+          card_id: cardId,
+          name: cardName,
+          category: cardCategory,
+          total_amount: total,
+          is_installment: isInstallment,
+          is_recurring: false,
+          installments_count: count,
+          installment_amount: total / count,
+          purchase_date: cardDate,
+        });
+      }
+      onSave();
+      onClose();
+    });
+  }
+
+  const MODES: { id: QuickMode; label: string; icon: React.ElementType }[] = [
+    { id: "in", label: "Entrada", icon: ArrowDownLeft },
+    { id: "debit", label: "Débito", icon: ArrowUpRight },
+    { id: "card", label: "Cartão", icon: CreditCard },
+  ];
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+      <div className="w-full max-w-sm rounded-2xl border border-zinc-700 bg-zinc-900 p-6 shadow-2xl">
+        <div className="flex items-center justify-between mb-5">
+          <h3 className="text-base font-semibold text-zinc-100">Nova movimentação</h3>
+          <button onClick={onClose} className="text-zinc-500 hover:text-zinc-300"><X className="h-5 w-5" /></button>
+        </div>
+
+        {/* Mode tabs */}
+        <div className="flex rounded-lg border border-zinc-700 overflow-hidden mb-4">
+          {MODES.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setMode(id)}
+              className={["flex-1 py-2 text-xs font-medium transition-colors flex items-center justify-center gap-1.5",
+                mode === id
+                  ? id === "in" ? "bg-emerald-600/30 text-emerald-400" : id === "debit" ? "bg-red-600/30 text-red-400" : "bg-blue-600/30 text-blue-400"
+                  : "text-zinc-500 hover:text-zinc-300"].join(" ")}
+            >
+              <Icon className="h-3.5 w-3.5" /> {label}
+            </button>
+          ))}
+        </div>
+
+        <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+          {(mode === "in" || mode === "debit") && (
+            <>
+              {accounts.length > 1 && (
+                <div>
+                  <label className="text-xs text-zinc-400 mb-1 block">Conta</label>
+                  <select value={accountId} onChange={(e) => setAccountId(e.target.value)} className={INPUT_CLS}>
+                    {accounts.map((a) => <option key={a.id} value={a.id}>{a.name} — {a.bank_name}</option>)}
+                  </select>
+                </div>
+              )}
+              <div>
+                <label className="text-xs text-zinc-400 mb-1 block">Descrição</label>
+                <input required value={description} onChange={(e) => setDescription(e.target.value)}
+                  placeholder={mode === "in" ? "Ex: Salário, Freela..." : "Ex: Mercado, Farmácia..."}
+                  className={INPUT_CLS} />
+              </div>
+              {mode === "debit" && (
+                <div>
+                  <label className="text-xs text-zinc-400 mb-1 block">Categoria</label>
+                  <select value={category} onChange={(e) => setCategory(e.target.value)} className={INPUT_CLS}>
+                    {categories.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+                  </select>
+                </div>
+              )}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs text-zinc-400 mb-1 block">Valor (R$)</label>
+                  <CurrencyInput value={amount} onChange={setAmount} required className={INPUT_CLS} />
+                </div>
+                <div>
+                  <label className="text-xs text-zinc-400 mb-1 block">Data</label>
+                  <input required type="date" value={date} onChange={(e) => setDate(e.target.value)} className={INPUT_CLS} />
+                </div>
+              </div>
+            </>
+          )}
+
+          {mode === "card" && (
+            <>
+              {cards.length === 0 ? (
+                <p className="text-sm text-zinc-500 text-center py-4">Nenhum cartão cadastrado.</p>
+              ) : (
+                <>
+                  <div>
+                    <label className="text-xs text-zinc-400 mb-1 block">Cartão</label>
+                    <select value={cardId} onChange={(e) => setCardId(e.target.value)} className={INPUT_CLS}>
+                      {cards.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-xs text-zinc-400 mb-1 block">Nome da compra</label>
+                    <input required value={cardName} onChange={(e) => setCardName(e.target.value)}
+                      placeholder="Ex: iFood, Mercado Livre..." className={INPUT_CLS} />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-xs text-zinc-400 mb-1 block">Categoria</label>
+                      <select value={cardCategory} onChange={(e) => setCardCategory(e.target.value)} className={INPUT_CLS}>
+                        {categories.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-xs text-zinc-400 mb-1 block">Data</label>
+                      <input required type="date" value={cardDate} onChange={(e) => setCardDate(e.target.value)} className={INPUT_CLS} />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-xs text-zinc-400 mb-1 block">Valor (R$)</label>
+                      <CurrencyInput value={cardAmount} onChange={setCardAmount} required className={INPUT_CLS} />
+                    </div>
+                    <div>
+                      <label className="text-xs text-zinc-400 mb-1 block">Parcelas</label>
+                      <div className="flex items-center gap-2">
+                        <button type="button" onClick={() => setIsInstallment((v) => !v)}
+                          className={["text-xs px-2 py-1.5 rounded-lg border transition-colors flex-shrink-0",
+                            isInstallment ? "border-blue-600/50 bg-blue-600/20 text-blue-400" : "border-zinc-700 text-zinc-500"].join(" ")}>
+                          {isInstallment ? "Sim" : "Não"}
+                        </button>
+                        {isInstallment && (
+                          <input type="number" min="2" max="48" value={installments}
+                            onChange={(e) => setInstallments(e.target.value)}
+                            className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500" />
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
+            </>
+          )}
+
+          <div className="flex justify-end gap-2 mt-1">
+            <button type="button" onClick={onClose} className="px-4 py-2 text-sm text-zinc-400 hover:text-zinc-200">Cancelar</button>
+            <button type="submit" className="px-4 py-2 rounded-lg bg-emerald-600 text-sm font-medium text-white hover:bg-emerald-500 transition-colors">Registrar</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
 }
 
 // ─── Category Management Modal ────────────────────────────────────────────────
@@ -215,6 +443,7 @@ export function HomeTab() {
   const [data, setData] = useState<FinancasHomeData | null>(null);
   const [showInvestments, setShowInvestments] = useState(false);
   const [showCategories, setShowCategories] = useState(false);
+  const [showQuickAdd, setShowQuickAdd] = useState(false);
 
   const load = useCallback(async () => {
     const result = await getFinancasHomeData();
@@ -242,14 +471,22 @@ export function HomeTab() {
       <div className="rounded-2xl border border-zinc-700 bg-zinc-800/40 p-5">
         <div className="flex items-center justify-between mb-1">
           <p className="text-sm text-zinc-400">Saldo disponível em conta</p>
-          <button
-            onClick={() => setShowInvestments((v) => !v)}
-            className={["flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full border transition-colors",
-              showInvestments ? "border-amber-600/50 bg-amber-600/20 text-amber-400" : "border-zinc-700 text-zinc-500 hover:text-zinc-300"].join(" ")}
-          >
-            <TrendingUp className="h-3 w-3" />
-            {showInvestments ? "Com investimentos" : "Incluir investimentos"}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setShowInvestments((v) => !v)}
+              className={["flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full border transition-colors",
+                showInvestments ? "border-amber-600/50 bg-amber-600/20 text-amber-400" : "border-zinc-700 text-zinc-500 hover:text-zinc-300"].join(" ")}
+            >
+              <TrendingUp className="h-3 w-3" />
+              {showInvestments ? "Com investimentos" : "Incluir investimentos"}
+            </button>
+            <button
+              onClick={() => setShowQuickAdd(true)}
+              className="flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full border border-emerald-700 bg-emerald-600/20 text-emerald-400 hover:bg-emerald-600/30 transition-colors"
+            >
+              <Plus className="h-3 w-3" /> Nova movimentação
+            </button>
+          </div>
         </div>
         <p className="text-4xl font-bold text-zinc-100">{fmt(totalDisplay)}</p>
         {showInvestments && (
@@ -336,6 +573,7 @@ export function HomeTab() {
       )}
 
       {showCategories && <CategoryModal onClose={() => { setShowCategories(false); load(); }} />}
+      {showQuickAdd && <QuickAddModal onClose={() => setShowQuickAdd(false)} onSave={load} />}
     </div>
   );
 }

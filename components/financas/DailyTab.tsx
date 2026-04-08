@@ -2,8 +2,8 @@
 
 import { useState, useEffect, useCallback, useTransition } from "react";
 import { ChevronLeft, ChevronRight, ArrowDownLeft, ArrowUpRight, X } from "lucide-react";
-import { getDailyData, getBankAccounts, createBankTransaction } from "@/lib/actions/financas-actions";
-import type { DailyRow, DailyEntryItem } from "@/lib/actions/financas-actions";
+import { getDailyData, getBankAccounts, createBankTransaction, getAllCategories } from "@/lib/actions/financas-actions";
+import type { DailyRow, DailyEntryItem, UserCategory } from "@/lib/actions/financas-actions";
 import type { BankAccount } from "@/types/database";
 import { CurrencyInput } from "@/components/ui/CurrencyInput";
 
@@ -58,14 +58,17 @@ function QuickTransactionModal({
 }) {
   const [, startTransition] = useTransition();
   const [form, setForm] = useState<{
-    type: "in" | "out"; account_id: string; amount: number | ""; description: string; date: string;
+    type: "in" | "out"; account_id: string; amount: number | ""; description: string; date: string; category: string;
   }>({
     type: "out",
     account_id: accounts[0]?.id ?? "",
     amount: "",
     description: "",
     date,
+    category: "outro",
   });
+  const [categories, setCategories] = useState<UserCategory[]>([]);
+  useEffect(() => { getAllCategories().then(setCategories); }, []);
 
   function set(key: string, value: string) {
     setForm((f) => ({ ...f, [key]: value }));
@@ -81,6 +84,7 @@ function QuickTransactionModal({
         amount: form.amount as number,
         description: form.description,
         date: form.date,
+        category: form.type === "out" ? form.category : "outro",
       });
       onSave();
       onClose();
@@ -132,6 +136,16 @@ function QuickTransactionModal({
               placeholder="Ex: Mercado, Salário..."
               className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500" />
           </div>
+
+          {form.type === "out" && categories.length > 0 && (
+            <div>
+              <label className="text-xs text-zinc-400 mb-1 block">Categoria</label>
+              <select value={form.category} onChange={(e) => set("category", e.target.value)}
+                className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500">
+                {categories.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+              </select>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <div>

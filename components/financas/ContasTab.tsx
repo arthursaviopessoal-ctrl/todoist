@@ -18,8 +18,9 @@ import {
   createRecurringTransaction,
   deleteRecurringTransaction,
   processRecurringTransactions,
+  getAllCategories,
 } from "@/lib/actions/financas-actions";
-import type { RecurringBankTransaction } from "@/lib/actions/financas-actions";
+import type { RecurringBankTransaction, UserCategory } from "@/lib/actions/financas-actions";
 import { RECURRENCE_LABELS } from "@/lib/financas-constants";
 import type { BankAccount, BankTransaction } from "@/types/database";
 import { CurrencyInput } from "@/components/ui/CurrencyInput";
@@ -191,7 +192,11 @@ function TransactionModal({
   const [isRecurring, setIsRecurring] = useState(false);
   const [recurrence, setRecurrence] = useState<RecurringBankTransaction["recurrence"]>("monthly");
   const [dayOfMonth, setDayOfMonth] = useState(String(new Date().getDate()));
+  const [category, setCategory] = useState("outro");
+  const [categories, setCategories] = useState<UserCategory[]>([]);
   const [error, setError] = useState("");
+
+  useEffect(() => { getAllCategories().then(setCategories); }, []);
 
   const MODES: { id: TxMode; label: string; color: string }[] = [
     { id: "in",              label: "Entrada",        color: "text-emerald-400 bg-emerald-600/20" },
@@ -235,6 +240,7 @@ function TransactionModal({
           amount: val,
           description: description || (mode === "in" ? "Entrada" : "Saída"),
           date,
+          category: mode === "out" ? category : "outro",
         });
       }
       onSave(); onClose();
@@ -285,6 +291,16 @@ function TransactionModal({
                   placeholder={mode === "in" ? "Ex: Cliente X, Freela, Salário..." : "Ex: Mercado, Aluguel, Pix..."}
                   className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500" />
               </div>
+
+              {mode === "out" && !isRecurring && categories.length > 0 && (
+                <div>
+                  <label className="text-xs text-zinc-400 mb-1 block">Categoria</label>
+                  <select value={category} onChange={(e) => setCategory(e.target.value)}
+                    className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500">
+                    {categories.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+                  </select>
+                </div>
+              )}
 
               {/* Recurring toggle */}
               {canRecur && (

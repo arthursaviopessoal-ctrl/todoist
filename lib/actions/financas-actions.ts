@@ -266,6 +266,7 @@ export async function createBankTransaction(data: {
   amount: number;
   description: string;
   date: string;
+  category?: string;
 }) {
   const supabase = await createClient();
   const db = supabase as any;
@@ -743,18 +744,29 @@ export async function getFinancasHomeData(): Promise<FinancasHomeData> {
   const currentMonth = now.getMonth() + 1;
   const currentYear = now.getFullYear();
 
+  const monthStart = `${currentYear}-${String(currentMonth).padStart(2, "0")}-01`;
+  const nextMonth = currentMonth === 12 ? 1 : currentMonth + 1;
+  const nextYear = currentMonth === 12 ? currentYear + 1 : currentYear;
+  const monthEnd = `${nextYear}-${String(nextMonth).padStart(2, "0")}-01`;
+
   const [
     { data: accounts },
     { data: allCards },
     { data: allPurchases },
     { data: allBills },
     { data: allPayments },
+    { data: debitTxns },
   ] = await Promise.all([
     db.from("bank_accounts").select("checking_balance, investment_balance"),
     db.from("credit_cards").select("id, name, color, best_purchase_day"),
     db.from("card_purchases").select("*").order("created_at", { ascending: false }).limit(100),
     db.from("bills").select("*, credit_cards(id, name, color)").eq("is_active", true),
     db.from("bill_payments").select("*").eq("month", currentMonth).eq("year", currentYear),
+    db.from("bank_transactions")
+      .select("category, amount")
+      .eq("type", "out")
+      .gte("date", monthStart)
+      .lt("date", monthEnd),
   ]);
 
   const totalChecking = (accounts ?? []).reduce((s: number, a: any) => s + Number(a.checking_balance), 0);
@@ -826,6 +838,11 @@ export async function getFinancasHomeData(): Promise<FinancasHomeData> {
   }
   for (const b of bills) {
     catTotals.set(b.category, (catTotals.get(b.category) ?? 0) + Number(b.amount));
+  }
+  // Débitos bancários do mês com categoria
+  for (const tx of (debitTxns ?? [])) {
+    const cat = tx.category ?? "outro";
+    catTotals.set(cat, (catTotals.get(cat) ?? 0) + Number(tx.amount));
   }
   const categoryBreakdown = Array.from(catTotals.entries())
     .map(([category, amount]) => ({ category, label: getCatLabel(category), amount }))

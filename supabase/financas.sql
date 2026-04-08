@@ -136,6 +136,9 @@ alter table bank_transactions
 -- Adicionar coluna is_recurring em card_purchases (se ainda não existir)
 alter table card_purchases add column if not exists is_recurring boolean not null default false;
 
+-- Adicionar coluna category em bank_transactions (débitos com categoria)
+alter table bank_transactions add column if not exists category text not null default 'outro';
+
 -- Categorias personalizadas do usuário
 -- Função atômica para ajustar checking_balance (evita race condition de read-then-write)
 create or replace function adjust_checking_balance(p_account_id uuid, p_delta numeric)
