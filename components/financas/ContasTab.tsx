@@ -14,6 +14,7 @@ import {
   createBankTransaction,
   deleteBankTransaction,
   transferBalance,
+  transferBetweenAccounts,
   getRecurringTransactions,
   createRecurringTransaction,
   deleteRecurringTransaction,
@@ -179,11 +180,11 @@ function AccountEditModal({
 
 // ─── Transaction Modal (entrada / saída / transferência interna) ───────────────
 
-type TxMode = "in" | "out" | "to_investment" | "from_investment";
+type TxMode = "in" | "out" | "to_investment" | "from_investment" | "transfer";
 
 function TransactionModal({
-  account, onClose, onSave,
-}: { account: BankAccount; onClose: () => void; onSave: () => void }) {
+  account, allAccounts, onClose, onSave,
+}: { account: BankAccount; allAccounts: BankAccount[]; onClose: () => void; onSave: () => void }) {
   const [, startTransition] = useTransition();
   const [mode, setMode] = useState<TxMode>("out");
   const [amount, setAmount] = useState<number | "">("");
@@ -192,20 +193,28 @@ function TransactionModal({
   const [isRecurring, setIsRecurring] = useState(false);
   const [recurrence, setRecurrence] = useState<RecurringBankTransaction["recurrence"]>("monthly");
   const [dayOfMonth, setDayOfMonth] = useState(String(new Date().getDate()));
-  const [category, setCategory] = useState("outro");
+  const [category, setCategory] = useState("sem_categoria");
   const [categories, setCategories] = useState<UserCategory[]>([]);
+  const [toAccountId, setToAccountId] = useState(
+    allAccounts.find((a) => a.id !== account.id)?.id ?? ""
+  );
   const [error, setError] = useState("");
 
   useEffect(() => { getAllCategories().then(setCategories); }, []);
 
+  const otherAccounts = allAccounts.filter((a) => a.id !== account.id);
+
   const MODES: { id: TxMode; label: string; color: string }[] = [
-    { id: "in",              label: "Entrada",        color: "text-emerald-400 bg-emerald-600/20" },
-    { id: "out",             label: "Saída / Pix",    color: "text-red-400 bg-red-600/20" },
-    { id: "to_investment",   label: "→ Investimento", color: "text-amber-400 bg-amber-600/20" },
-    { id: "from_investment", label: "← Resgatar",     color: "text-blue-400 bg-blue-600/20" },
+    { id: "in",              label: "Entrada",         color: "text-emerald-400 bg-emerald-600/20" },
+    { id: "out",             label: "Saída / Pix",     color: "text-red-400 bg-red-600/20" },
+    { id: "to_investment",   label: "→ Investimento",  color: "text-amber-400 bg-amber-600/20" },
+    { id: "from_investment", label: "← Resgatar",      color: "text-blue-400 bg-blue-600/20" },
+    ...(otherAccounts.length > 0 ? [{ id: "transfer" as TxMode, label: "↔ Outro banco", color: "text-violet-400 bg-violet-600/20" }] : []),
   ];
 
-  const isTransfer = mode === "to_investment" || mode === "from_investment";
+  const isInvestmentTransfer = mode === "to_investment" || mode === "from_investment";
+  const isBankTransfer = mode === "transfer";
+  const isTransfer = isInvestmentTransfer || isBankTransfer;
   const canRecur = mode === "in" || mode === "out";
 
   function handleModeChange(m: TxMode) {
@@ -220,7 +229,11 @@ function TransactionModal({
     if (!val || val <= 0) return;
 
     startTransition(async () => {
-      if (isTransfer) {
+      if (isBankTransfer) {
+        if (!toAccountId) { setError("Selecione a conta de destino"); return; }
+        const res = await transferBetweenAccounts(account.id, toAccountId, val, description, date);
+        if ("error" in res && res.error) { setError(res.error); return; }
+      } else if (isInvestmentTransfer) {
         const res = await transferBalance(account.id, val, mode as "to_investment" | "from_investment");
         if ("error" in res && res.error) { setError(res.error); return; }
       } else if (isRecurring && canRecur) {
@@ -275,12 +288,44 @@ function TransactionModal({
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-          {isTransfer && (
+          {isInvestmentTransfer && (
             <div className="flex items-center justify-center gap-3 py-1">
               <span className="text-xs text-zinc-400">{mode === "to_investment" ? "Corrente" : "Investimentos"}</span>
               <ArrowLeftRight className="h-4 w-4 text-zinc-600" />
               <span className="text-xs text-zinc-400">{mode === "to_investment" ? "Investimentos" : "Corrente"}</span>
             </div>
+          )}
+
+          {isBankTransfer && (
+            <>
+              <div>
+                <label className="text-xs text-zinc-400 mb-1 block">Conta de destino</label>
+                <select value={toAccountId} onChange={(e) => setToAccountId(e.target.value)}
+                  className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500">
+                  {otherAccounts.map((a) => (
+                    <option key={a.id} value={a.id}>{a.name} — {a.bank_name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-xs text-zinc-400 mb-1 block">Descrição (opcional)</label>
+                <input value={description} onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Ex: Transferência Nubank → Inter"
+                  className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500" />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs text-zinc-400 mb-1 block">Data</label>
+                  <input required type="date" value={date} onChange={(e) => setDate(e.target.value)}
+                    className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-zinc-500" />
+                </div>
+                <div>
+                  <label className="text-xs text-zinc-400 mb-1 block">Valor (R$)</label>
+                  <CurrencyInput value={amount} onChange={setAmount} required className={INPUT_CLS} />
+                </div>
+              </div>
+              <p className="text-xs text-zinc-600">O saldo total não é alterado — apenas movido entre contas.</p>
+            </>
           )}
 
           {!isTransfer && (
@@ -353,8 +398,8 @@ function TransactionModal({
             </>
           )}
 
-          {/* Valor para transferência ou recorrente */}
-          {(isTransfer || isRecurring) && (
+          {/* Valor para transferência de investimento ou recorrente */}
+          {(isInvestmentTransfer || isRecurring) && (
             <div>
               <label className="text-xs text-zinc-400 mb-1 block">Valor (R$)</label>
               <CurrencyInput value={amount} onChange={setAmount} required autoFocus className={INPUT_CLS} />
@@ -461,10 +506,12 @@ function TransactionRow({ tx, onDelete }: { tx: BankTransaction; onDelete: (tx: 
 
 function AccountDetail({
   account,
+  allAccounts,
   onBack,
   onRefresh,
 }: {
   account: BankAccount;
+  allAccounts: BankAccount[];
   onBack: () => void;
   onRefresh: () => void;
 }) {
@@ -590,7 +637,7 @@ function AccountDetail({
       )}
 
       {showTxModal && (
-        <TransactionModal account={account} onClose={() => setShowTxModal(false)} onSave={async () => {
+        <TransactionModal account={account} allAccounts={allAccounts} onClose={() => setShowTxModal(false)} onSave={async () => {
           const [txns, recs] = await Promise.all([
             getBankTransactions(account.id),
             getRecurringTransactions(account.id),
@@ -701,6 +748,7 @@ export function ContasTab({ accounts: initialAccounts }: { accounts: BankAccount
     return (
       <AccountDetail
         account={selectedAccount}
+        allAccounts={accounts}
         onBack={() => setSelectedId(null)}
         onRefresh={refresh}
       />

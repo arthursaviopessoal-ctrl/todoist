@@ -18,4 +18,5 @@ export const DEFAULT_CATEGORIES = [
   { key: "assinatura", label: "Assinatura" },
   { key: "trabalho", label: "Trabalho" },
   { key: "outro", label: "Outro" },
+  { key: "sem_categoria", label: "Sem categoria" },
 ];

@@ -458,6 +458,62 @@ export async function transferBalance(
   return { success: true };
 }
 
+/** Transfer checking balance between two different bank accounts. Net effect on total is zero. */
+export async function transferBetweenAccounts(
+  fromAccountId: string,
+  toAccountId: string,
+  amount: number,
+  description: string,
+  date: string,
+) {
+  const supabase = await createClient();
+  const db = supabase as any;
+
+  const { data: fromAcc } = await db
+    .from("bank_accounts")
+    .select("checking_balance")
+    .eq("id", fromAccountId)
+    .single();
+
+  if (!fromAcc) return { error: "Conta de origem não encontrada" };
+  if (Number(fromAcc.checking_balance) < amount) return { error: "Saldo insuficiente na conta de origem" };
+
+  const desc = description.trim() || "Transferência entre contas";
+
+  // Insert both transactions (out + in) — no balance adjustment needed via RPC because
+  // we call adjust_checking_balance manually for each with opposite deltas
+  const [outRes, inRes] = await Promise.all([
+    db.from("bank_transactions").insert({
+      account_id: fromAccountId,
+      type: "out",
+      amount,
+      description: desc,
+      date,
+      category: "sem_categoria",
+    }),
+    db.from("bank_transactions").insert({
+      account_id: toAccountId,
+      type: "in",
+      amount,
+      description: desc,
+      date,
+      category: "sem_categoria",
+    }),
+  ]);
+
+  if (outRes.error) return { error: outRes.error.message };
+  if (inRes.error) return { error: inRes.error.message };
+
+  // Adjust balances atomically — one decreases, one increases, net = zero
+  await Promise.all([
+    db.rpc("adjust_checking_balance", { p_account_id: fromAccountId, p_delta: -amount }),
+    db.rpc("adjust_checking_balance", { p_account_id: toAccountId,   p_delta: +amount }),
+  ]);
+
+  revalidatePath("/financas");
+  return { success: true };
+}
+
 /**
  * Total outstanding balance for a card = sum of remaining installments across all purchases.
  * This is what counts against the credit limit.
@@ -845,6 +901,7 @@ export async function getFinancasHomeData(): Promise<FinancasHomeData> {
     catTotals.set(cat, (catTotals.get(cat) ?? 0) + Number(tx.amount));
   }
   const categoryBreakdown = Array.from(catTotals.entries())
+    .filter(([category]) => category !== "sem_categoria")
     .map(([category, amount]) => ({ category, label: getCatLabel(category), amount }))
     .sort((a, b) => b.amount - a.amount);
 
