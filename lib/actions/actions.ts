@@ -355,16 +355,15 @@ export async function getOverdueTasks(): Promise<TaskWithTags[]> {
 export async function getTodayTasks(): Promise<TaskWithTags[]> {
   const supabase = await createClient();
   const db = supabase as any;
-  const start = brazilDateStr();      // "YYYY-MM-DD"
-  const end = brazilDateStr(1);       // "YYYY-MM-DD" (tomorrow)
+  const end = brazilDateStr(1); // "YYYY-MM-DD" (tomorrow)
 
+  // Fetch tasks due today, overdue, or with no date — all pending
   const { data: tasks } = await db
     .from("tasks")
     .select(`*, project:projects(*), task_tags(tag:tags(*))`)
-    .gte("execution_date", start)
-    .lt("execution_date", end)
+    .or(`execution_date.is.null,execution_date.lt.${end}`)
     .eq("is_completed", false)
-    .order("priority_level", { ascending: true });
+    .order("execution_date", { ascending: true, nullsFirst: false });
 
   return (tasks ?? []).map((t: any) => ({
     ...t,

@@ -65,6 +65,19 @@ export function HomeView({ todayTasks, goals, habits, userName }: HomeViewProps)
   const pending = useMemo(() => todayTasks.filter((t) => !t.is_completed), [todayTasks]);
   const completed = useMemo(() => todayTasks.filter((t) => t.is_completed), [todayTasks]);
 
+  const overdue = useMemo(
+    () => pending.filter((t) => t.execution_date && t.execution_date.slice(0, 10) < today),
+    [pending, today]
+  );
+  const dueToday = useMemo(
+    () => pending.filter((t) => t.execution_date && t.execution_date.slice(0, 10) === today),
+    [pending, today]
+  );
+  const noDate = useMemo(
+    () => pending.filter((t) => !t.execution_date),
+    [pending]
+  );
+
   const top3 = useMemo(
     () => [...pending].sort((a, b) => a.priority_level - b.priority_level).slice(0, 3),
     [pending]
@@ -111,11 +124,12 @@ export function HomeView({ todayTasks, goals, habits, userName }: HomeViewProps)
         <div className="flex-1 overflow-y-auto px-6 py-5 flex flex-col gap-6 min-w-0">
 
           {/* Stats row */}
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-4 gap-3">
             {[
-              { label: "Total hoje", value: todayTasks.length, color: "text-zinc-100" },
+              { label: "Hoje", value: dueToday.length, color: "text-zinc-100" },
+              { label: "Atrasadas", value: overdue.length, color: overdue.length > 0 ? "text-red-400" : "text-zinc-100" },
               { label: "Concluídas", value: completed.length, color: "text-emerald-400" },
-              { label: "Pendentes", value: pending.length, color: "text-amber-400" },
+              { label: "Sem data", value: noDate.length, color: "text-zinc-400" },
             ].map(({ label, value, color }) => (
               <div
                 key={label}
@@ -169,6 +183,35 @@ export function HomeView({ todayTasks, goals, habits, userName }: HomeViewProps)
             )}
           </div>
 
+          {/* Atrasadas */}
+          {overdue.length > 0 && (
+            <div>
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-red-500 flex items-center gap-1.5 mb-3">
+                <Clock className="h-3.5 w-3.5" />
+                Atrasadas ({overdue.length})
+              </h2>
+              <div className="flex flex-col gap-2">
+                {overdue.map((task) => (
+                  <div
+                    key={task.id}
+                    className="flex items-center gap-3 rounded-xl border border-red-900/40 bg-red-950/20 px-4 py-3"
+                  >
+                    <span
+                      className="flex-shrink-0 text-xs font-bold"
+                      style={{ color: priorityColor[task.priority_level] ?? "#6b7280" }}
+                    >
+                      {priorityLabel[task.priority_level] ?? "P4"}
+                    </span>
+                    <span className="flex-1 text-sm text-zinc-200 truncate">{task.title}</span>
+                    <span className="flex-shrink-0 text-xs text-red-400">
+                      {task.execution_date!.slice(5, 10).replace("-", "/")}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Compromissos com hora */}
           {timed.length > 0 && (
             <div>
@@ -186,6 +229,35 @@ export function HomeView({ todayTasks, goals, habits, userName }: HomeViewProps)
                     <span className="text-sm text-zinc-300 truncate">{task.title}</span>
                   </div>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {/* Sem data */}
+          {noDate.length > 0 && (
+            <div>
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 flex items-center gap-1.5 mb-3">
+                <Flag className="h-3.5 w-3.5" />
+                Sem data ({noDate.length})
+              </h2>
+              <div className="flex flex-col gap-2">
+                {noDate.slice(0, 5).map((task) => (
+                  <div
+                    key={task.id}
+                    className="flex items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-3"
+                  >
+                    <span
+                      className="flex-shrink-0 text-xs font-bold"
+                      style={{ color: priorityColor[task.priority_level] ?? "#6b7280" }}
+                    >
+                      {priorityLabel[task.priority_level] ?? "P4"}
+                    </span>
+                    <span className="flex-1 text-sm text-zinc-400 truncate">{task.title}</span>
+                  </div>
+                ))}
+                {noDate.length > 5 && (
+                  <p className="text-xs text-zinc-600 pl-1">+ {noDate.length - 5} mais sem data</p>
+                )}
               </div>
             </div>
           )}
