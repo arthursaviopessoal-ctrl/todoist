@@ -19,6 +19,7 @@ import { AddTaskModal } from "@/components/tasks/AddTaskModal";
 import { TaskEditModal } from "@/components/tasks/TaskEditModal";
 import { EditProjectModal } from "@/components/projects/EditProjectModal";
 import { completeTask, uncompleteTask } from "@/lib/actions/actions";
+import { useUndoRedo } from "@/contexts/UndoRedoContext";
 import type { TaskWithTags, Project, Tag } from "@/types/database";
 
 interface ProjectTaskListProps {
@@ -68,6 +69,7 @@ export function ProjectTaskList({ tasks, project, allProjects, tags }: ProjectTa
   const [editingTask, setEditingTask] = useState<TaskWithTags | null>(null);
   const [editingProject, setEditingProject] = useState(false);
   const [, startTransition] = useTransition();
+  const { push: pushUndo } = useUndoRedo();
 
   const [optimisticTasks, applyOptimistic] = useOptimistic(
     tasks,
@@ -76,12 +78,23 @@ export function ProjectTaskList({ tasks, project, allProjects, tags }: ProjectTa
   );
 
   function handleToggle(task: TaskWithTags) {
+    const willComplete = !task.is_completed;
     startTransition(async () => {
-      applyOptimistic({ id: task.id, completed: !task.is_completed });
+      applyOptimistic({ id: task.id, completed: willComplete });
       if (task.is_completed) {
         await uncompleteTask(task.id);
+        pushUndo({
+          label: `Desmarcar "${task.title}"`,
+          undo: async () => { await completeTask(task.id); },
+          redo: async () => { await uncompleteTask(task.id); },
+        });
       } else {
         await completeTask(task.id);
+        pushUndo({
+          label: `Concluir "${task.title}"`,
+          undo: async () => { await uncompleteTask(task.id); },
+          redo: async () => { await completeTask(task.id); },
+        });
       }
     });
   }

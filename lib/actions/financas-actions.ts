@@ -780,6 +780,87 @@ export async function unpayBill(billId: string, month: number, year: number) {
   return { success: true };
 }
 
+// ─── Pay Card Bill ────────────────────────────────────────────────────────────
+
+function advanceDateOneMonth(dateStr: string): string {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const lastDay = new Date(y, m + 1, 0).getDate(); // last day of next month
+  const newDay = Math.min(d, lastDay);
+  const next = new Date(y, m, newDay); // m is 1-based → 0-indexed = next month
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${next.getFullYear()}-${pad(next.getMonth() + 1)}-${pad(next.getDate())}`;
+}
+
+export async function payCardBill(
+  cardId: string,
+  month: number,
+  year: number,
+  accountId: string | null,
+  amountPaid: number
+): Promise<{ success?: boolean; error?: string; processed?: number }> {
+  const supabase = await createClient();
+  const db = supabase as any;
+
+  // Fetch card for best_purchase_day
+  const { data: card } = await db.from("credit_cards").select("best_purchase_day").eq("id", cardId).single();
+  if (!card) return { error: "Cartão não encontrado" };
+
+  // Fetch all purchases for this card
+  const { data: allPurchases } = await db.from("card_purchases").select("*").eq("card_id", cardId);
+  if (!allPurchases) return { error: "Erro ao buscar compras" };
+
+  // Filter purchases that appear in requested billing month
+  const monthPurchases: CardPurchase[] = (allPurchases as CardPurchase[]).filter((p) => {
+    const months = getInstallmentMonths(p.purchase_date, card.best_purchase_day, p.installments_count);
+    return months.some((bm) => bm.month === month && bm.year === year);
+  });
+
+  let processed = 0;
+  for (const p of monthPurchases) {
+    if (p.is_recurring) {
+      // Recurring: leave it — will reappear next month automatically
+      continue;
+    }
+    if (p.is_installment && p.installments_count > 1) {
+      // Installment with remaining parcelas: advance date by 1 month, decrement count
+      const newDate = advanceDateOneMonth(p.purchase_date);
+      const newCount = p.installments_count - 1;
+      await db.from("card_purchases").update({
+        purchase_date: newDate,
+        installments_count: newCount,
+        total_amount: Number(p.total_amount) - Number(p.installment_amount),
+      }).eq("id", p.id);
+    } else {
+      // One-time purchase or last installment: delete
+      await db.from("card_purchases").delete().eq("id", p.id);
+    }
+    processed++;
+  }
+
+  // Debit account if provided
+  if (accountId && amountPaid > 0) {
+    const { data: account } = await db.from("bank_accounts").select("checking_balance").eq("id", accountId).single();
+    if (account) {
+      await db.from("bank_accounts").update({
+        checking_balance: Number(account.checking_balance) - amountPaid,
+      }).eq("id", accountId);
+
+      const { data: cardData } = await db.from("credit_cards").select("name").eq("id", cardId).single();
+      await db.from("bank_transactions").insert({
+        account_id: accountId,
+        type: "out",
+        amount: amountPaid,
+        description: `Fatura ${cardData?.name ?? "cartão"} ${month.toString().padStart(2, "0")}/${year}`,
+        date: new Date().toISOString().slice(0, 10),
+        category: "cartao",
+      });
+    }
+  }
+
+  revalidatePath("/financas");
+  return { success: true, processed };
+}
+
 // ─── Home Data ────────────────────────────────────────────────────────────────
 
 export interface FinancasHomeData {
