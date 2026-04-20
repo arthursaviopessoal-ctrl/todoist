@@ -66,6 +66,7 @@ export interface Database {
           priority_level: number;
           is_completed: boolean;
           is_recurring: boolean;
+          recurrence_type: "daily" | "weekly" | "monthly" | null;
           recurrence_parent_id: string | null;
           has_time: boolean;
           energy_level: "high" | "medium" | "low" | null;
@@ -81,6 +82,7 @@ export interface Database {
           priority_level?: number;
           is_completed?: boolean;
           is_recurring?: boolean;
+          recurrence_type?: "daily" | "weekly" | "monthly" | null;
           recurrence_parent_id?: string | null;
           has_time?: boolean;
           energy_level?: "high" | "medium" | "low" | null;
@@ -96,6 +98,7 @@ export interface Database {
           priority_level?: number;
           is_completed?: boolean;
           is_recurring?: boolean;
+          recurrence_type?: "daily" | "weekly" | "monthly" | null;
           recurrence_parent_id?: string | null;
           has_time?: boolean;
           energy_level?: "high" | "medium" | "low" | null;

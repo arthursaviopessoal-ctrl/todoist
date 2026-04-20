@@ -22,7 +22,7 @@ export function AddTaskModal({ projects, tags, onClose, defaultDate, defaultProj
   const [description, setDescription] = useState("");
   const [execDate, setExecDate] = useState(defaultDate ?? "");
   const [execTime, setExecTime] = useState("");
-  const [recurrence, setRecurrence] = useState<"none" | "weekly" | "monthly">("none");
+  const [recurrence, setRecurrence] = useState<"none" | "daily" | "weekly" | "monthly">("none");
   const [energyLevel, setEnergyLevel] = useState<"high" | "medium" | "low" | null>(null);
   const [projectId, setProjectId] = useState(defaultProjectId ?? "");
   const [priority, setPriority] = useState("4");
@@ -58,7 +58,7 @@ export function AddTaskModal({ projects, tags, onClose, defaultDate, defaultProj
         priority_level: Number(priority),
         tag_ids: selectedTags,
         is_recurring: recurrence !== "none",
-        recurrence_type: recurrence !== "none" ? recurrence : undefined,
+        recurrence_type: recurrence !== "none" ? recurrence as "daily" | "weekly" | "monthly" : undefined,
         energy_level: energyLevel,
       });
       if (result?.error) {
@@ -143,19 +143,24 @@ export function AddTaskModal({ projects, tags, onClose, defaultDate, defaultProj
                 Repetição
               </label>
               <div className="flex gap-1.5">
-                {(["none", "weekly", "monthly"] as const).map((opt) => (
+                {([
+                  { value: "none", label: "Não repete" },
+                  { value: "daily", label: "Diária" },
+                  { value: "weekly", label: "Semanal" },
+                  { value: "monthly", label: "Mensal" },
+                ] as const).map((opt) => (
                   <button
-                    key={opt}
+                    key={opt.value}
                     type="button"
-                    onClick={() => setRecurrence(opt)}
-                    disabled={opt !== "none" && !execDate}
+                    onClick={() => setRecurrence(opt.value)}
+                    disabled={opt.value !== "none" && !execDate}
                     className={`flex-1 rounded-lg border px-2 py-2 text-xs font-medium transition-colors active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed ${
-                      recurrence === opt
+                      recurrence === opt.value
                         ? "border-emerald-600 bg-emerald-600/20 text-emerald-400"
                         : "border-zinc-700 text-zinc-500 hover:border-zinc-600"
                     }`}
                   >
-                    {opt === "none" ? "Não repete" : opt === "weekly" ? "Semanal" : "Mensal"}
+                    {opt.label}
                   </button>
                 ))}
               </div>
@@ -228,9 +233,9 @@ export function AddTaskModal({ projects, tags, onClose, defaultDate, defaultProj
           {recurrence !== "none" && execDate && (
             <p className="text-xs text-emerald-500/80 flex items-center gap-1.5">
               <RepeatIcon className="h-3 w-3" />
-              {recurrence === "weekly"
-                ? "Serão criadas 8 tarefas (hoje + próximas 7 semanas)"
-                : "Serão criadas 12 tarefas (hoje + próximos 11 meses)"}
+              {recurrence === "daily" ? "Ao concluir, a data avança 1 dia automaticamente"
+                : recurrence === "weekly" ? "Ao concluir, a data avança 1 semana automaticamente"
+                : "Ao concluir, a data avança 1 mês automaticamente"}
             </p>
           )}
 

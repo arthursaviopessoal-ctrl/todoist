@@ -166,6 +166,17 @@ function addMonthsToDateStr(dateStr: string, months: number): string {
   return timePart ? `${newDate}T${timePart}` : newDate;
 }
 
+function addDaysToDateStr(dateStr: string, days: number): string {
+  const hasTime = dateStr.includes("T");
+  const basePart = hasTime ? dateStr.split("T")[0] : dateStr;
+  const timePart = hasTime ? dateStr.split("T")[1] : null;
+  const [y, m, d] = basePart.split("-").map(Number);
+  const dt = new Date(y, m - 1, d + days);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const newDate = `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+  return timePart ? `${newDate}T${timePart}` : newDate;
+}
+
 export async function createTask(formData: {
   title: string;
   description?: string;
@@ -175,7 +186,7 @@ export async function createTask(formData: {
   priority_level?: number;
   tag_ids?: string[];
   is_recurring?: boolean;
-  recurrence_type?: "weekly" | "monthly";
+  recurrence_type?: "daily" | "weekly" | "monthly";
   energy_level?: "high" | "medium" | "low" | null;
 }) {
   const supabase = await createClient();
@@ -192,6 +203,7 @@ export async function createTask(formData: {
     priority_level: formData.priority_level ?? 1,
     has_time: hasTime,
     is_recurring: formData.is_recurring ?? false,
+    recurrence_type: formData.is_recurring ? (formData.recurrence_type ?? null) : null,
     energy_level: formData.energy_level ?? null,
     user_id: user.id,
   };
@@ -208,34 +220,6 @@ export async function createTask(formData: {
     await db.from("task_tags").insert(
       formData.tag_ids.map((tag_id: string) => ({ task_id: task.id, tag_id }))
     );
-  }
-
-  // Create recurring instances
-  if (formData.is_recurring && formData.execution_date) {
-    const isMonthly = formData.recurrence_type === "monthly";
-    const count = isMonthly ? 11 : 7; // 12 months or 8 weeks total
-
-    for (let i = 1; i <= count; i++) {
-      const nextDate = isMonthly
-        ? addMonthsToDateStr(formData.execution_date, i)
-        : addWeeksToDateStr(formData.execution_date, i);
-
-      const { data: recurringTask } = await db
-        .from("tasks")
-        .insert({
-          ...baseInsert,
-          execution_date: nextDate,
-          recurrence_parent_id: task.id,
-        })
-        .select()
-        .single();
-
-      if (recurringTask && formData.tag_ids && formData.tag_ids.length > 0) {
-        await db.from("task_tags").insert(
-          formData.tag_ids.map((tag_id: string) => ({ task_id: recurringTask.id, tag_id }))
-        );
-      }
-    }
   }
 
   revalidatePath("/dashboard", "layout");
@@ -289,6 +273,23 @@ export async function updateTask(
 export async function completeTask(id: string) {
   const supabase = await createClient();
   const db = supabase as any;
+
+  // Fetch task to check if recurring
+  const { data: task } = await db.from("tasks").select("is_recurring,recurrence_type,execution_date").eq("id", id).single();
+
+  if (task?.is_recurring && task.recurrence_type && task.execution_date) {
+    const base = task.execution_date as string;
+    let nextDate: string;
+    if (task.recurrence_type === "daily") nextDate = addDaysToDateStr(base, 1);
+    else if (task.recurrence_type === "weekly") nextDate = addWeeksToDateStr(base, 1);
+    else nextDate = addMonthsToDateStr(base, 1);
+
+    const { error } = await db.from("tasks").update({ execution_date: nextDate }).eq("id", id);
+    if (error) return { error: error.message };
+    revalidatePath("/dashboard", "layout");
+    return { success: true };
+  }
+
   const { error } = await db
     .from("tasks")
     .update({ is_completed: true })

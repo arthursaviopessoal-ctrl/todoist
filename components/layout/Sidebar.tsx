@@ -12,8 +12,6 @@ import {
   ChevronDown,
   X,
   GripVertical,
-  Dumbbell,
-  Salad,
   Inbox,
   Target,
   Repeat2,
@@ -71,7 +69,6 @@ export function Sidebar({ projects, tags, onMobileClose }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [projectsOpen, setProjectsOpen] = useState(true);
-  const [fitnessOpen, setFitnessOpen] = useState(pathname.startsWith("/fitness"));
   const [showNewProject, setShowNewProject] = useState(false);
   const [projectName, setProjectName] = useState("");
   const [projectColor, setProjectColor] = useState(PROJECT_COLORS[0]);
@@ -227,50 +224,6 @@ export function Sidebar({ projects, tags, onMobileClose }: SidebarProps) {
             </div>
           )}
 
-          <div className="my-2 h-px bg-zinc-800/60" />
-
-          {/* Fitness */}
-          <button
-            onClick={() => setFitnessOpen((o) => !o)}
-            className="flex w-full items-center justify-between px-2 py-1 text-xs font-semibold uppercase tracking-wider text-zinc-500 hover:text-zinc-400 transition-colors active:scale-[0.98]"
-          >
-            <span className="flex items-center gap-1.5">
-              <Dumbbell className="h-3.5 w-3.5" />
-              Fitness
-            </span>
-            <ChevronDown
-              className={`h-3.5 w-3.5 transition-transform ${fitnessOpen ? "rotate-0" : "-rotate-90"}`}
-            />
-          </button>
-
-          {fitnessOpen && (
-            <div className="mt-1 flex flex-col gap-0.5">
-              <Link
-                href="/fitness/treino"
-                className={[
-                  "flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm transition-colors active:scale-[0.98]",
-                  pathname === "/fitness/treino"
-                    ? "bg-emerald-600/20 text-emerald-400"
-                    : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200",
-                ].join(" ")}
-              >
-                <Dumbbell className="h-3.5 w-3.5 flex-shrink-0" />
-                Treino
-              </Link>
-              <Link
-                href="/fitness/dieta"
-                className={[
-                  "flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm transition-colors active:scale-[0.98]",
-                  pathname === "/fitness/dieta"
-                    ? "bg-emerald-600/20 text-emerald-400"
-                    : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200",
-                ].join(" ")}
-              >
-                <Salad className="h-3.5 w-3.5 flex-shrink-0" />
-                Dieta
-              </Link>
-            </div>
-          )}
         </div>
 
         {/* Sign out */}

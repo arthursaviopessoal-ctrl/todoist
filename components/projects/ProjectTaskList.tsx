@@ -12,6 +12,7 @@ import {
   Zap,
   Plus,
   Pencil,
+  Repeat2,
 } from "lucide-react";
 import { TagBadge } from "@/components/ui/TagBadge";
 import { AddTaskModal } from "@/components/tasks/AddTaskModal";
@@ -95,8 +96,10 @@ export function ProjectTaskList({ tasks, project, allProjects, tags }: ProjectTa
     { label: "Alta prioridade", value: stats.highPriority, icon: Zap, color: "text-amber-400" },
   ];
 
-  const pending = optimisticTasks.filter((t) => !t.is_completed);
-  const completed = optimisticTasks.filter((t) => t.is_completed);
+  // Hide orphaned recurring children (legacy behavior) — only show root recurring tasks
+  const visibleTasks = optimisticTasks.filter((t) => !t.recurrence_parent_id);
+  const pending = visibleTasks.filter((t) => !t.is_completed);
+  const completed = visibleTasks.filter((t) => t.is_completed);
 
   return (
     <div className="flex flex-col h-full">
@@ -296,6 +299,15 @@ function TaskRow({
             <Flag className="h-3 w-3" />
             {priorityLabel[task.priority_level] ?? `P${task.priority_level}`}
           </span>
+          {task.is_recurring && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600/15 px-1.5 py-0.5 text-xs text-emerald-400">
+              <Repeat2 className="h-2.5 w-2.5" />
+              {task.recurrence_type === "daily" ? "Diária"
+                : task.recurrence_type === "weekly" ? "Semanal"
+                : task.recurrence_type === "monthly" ? "Mensal"
+                : "Recorrente"}
+            </span>
+          )}
           {task.tags.map((tag) => (
             <TagBadge key={tag.id} name={tag.name} color={tag.color} />
           ))}
