@@ -65,7 +65,7 @@ export function TaskCard({ task, index, onComplete, onEdit }: TaskCardProps) {
                 <div className="flex items-center gap-1 mb-1.5">
                   <AlertCircle className="h-3 w-3 text-red-400 flex-shrink-0" />
                   <span className="text-xs font-medium text-red-400">
-                    Atrasada · {new Date(task.execution_date! + "T12:00:00").toLocaleDateString("pt-BR", { day: "numeric", month: "short" })}
+                    Atrasada · {new Date(task.execution_date!.slice(0, 10) + "T12:00:00").toLocaleDateString("pt-BR", { day: "numeric", month: "short" })}
                   </span>
                 </div>
               )}
