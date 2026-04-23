@@ -1,9 +1,13 @@
 "use client";
 
 import { Draggable } from "@hello-pangea/dnd";
-import { CheckCircle2, Clock, Folder, Flag } from "lucide-react";
+import { CheckCircle2, Clock, Flag, AlertCircle } from "lucide-react";
 import { TagBadge } from "@/components/ui/TagBadge";
 import type { TaskWithTags } from "@/types/database";
+
+function todayBrazil() {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+}
 
 interface TaskCardProps {
   task: TaskWithTags;
@@ -21,6 +25,8 @@ const priorityColors = {
 
 export function TaskCard({ task, index, onComplete, onEdit }: TaskCardProps) {
   const priorityColor = priorityColors[task.priority_level as keyof typeof priorityColors] ?? "#6b7280";
+  const isOverdue = !task.is_completed && task.execution_date &&
+    task.execution_date.slice(0, 10) < todayBrazil();
 
   return (
     <Draggable draggableId={task.id} index={index}>
@@ -30,9 +36,12 @@ export function TaskCard({ task, index, onComplete, onEdit }: TaskCardProps) {
           {...provided.draggableProps}
           {...provided.dragHandleProps}
           className={[
-            "group relative rounded-xl border border-zinc-800 bg-zinc-900 p-3.5 shadow-sm",
+            "group relative rounded-xl border p-3.5 shadow-sm",
             "transition-all duration-150 cursor-grab active:cursor-grabbing",
-            snapshot.isDragging ? "shadow-xl shadow-black/50 ring-1 ring-emerald-500/30 scale-[1.02]" : "hover:border-zinc-700",
+            isOverdue
+              ? "border-red-800/50 bg-red-950/20"
+              : "border-zinc-800 bg-zinc-900",
+            snapshot.isDragging ? "shadow-xl shadow-black/50 ring-1 ring-emerald-500/30 scale-[1.02]" : isOverdue ? "hover:border-red-700/50" : "hover:border-zinc-700",
           ].join(" ")}
         >
           {/* Priority indicator */}
@@ -52,6 +61,14 @@ export function TaskCard({ task, index, onComplete, onEdit }: TaskCardProps) {
             </button>
 
             <div className="flex-1 min-w-0 cursor-pointer" onClick={() => onEdit(task)}>
+              {isOverdue && (
+                <div className="flex items-center gap-1 mb-1.5">
+                  <AlertCircle className="h-3 w-3 text-red-400 flex-shrink-0" />
+                  <span className="text-xs font-medium text-red-400">
+                    Atrasada · {new Date(task.execution_date! + "T12:00:00").toLocaleDateString("pt-BR", { day: "numeric", month: "short" })}
+                  </span>
+                </div>
+              )}
               <p className="text-sm font-medium text-zinc-100 leading-snug">{task.title}</p>
 
               {task.description && (

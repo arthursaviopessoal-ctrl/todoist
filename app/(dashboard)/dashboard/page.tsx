@@ -1,10 +1,9 @@
-import { getTodayTasks, getOverdueTasks, getProjects, getTags } from "@/lib/actions/actions";
+import { getTodayTasks, getProjects, getTags } from "@/lib/actions/actions";
 import { KanbanBoard } from "@/components/kanban/KanbanBoard";
 
 export default async function DashboardPage() {
-  const [tasks, overdueTasks, projects, tags] = await Promise.all([
+  const [tasks, projects, tags] = await Promise.all([
     getTodayTasks(),
-    getOverdueTasks(),
     getProjects(),
     getTags(),
   ]);
@@ -13,7 +12,6 @@ export default async function DashboardPage() {
     <div className="h-full">
       <KanbanBoard
         initialTasks={tasks}
-        overdueTasks={overdueTasks}
         projects={projects}
         tags={tags}
       />
