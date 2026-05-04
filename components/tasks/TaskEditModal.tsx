@@ -1,12 +1,12 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { X, Trash2, RepeatIcon } from "lucide-react";
+import { X, Trash2, RepeatIcon, Timer, Play, Square } from "lucide-react";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { TagBadge } from "@/components/ui/TagBadge";
-import { updateTask, deleteTask } from "@/lib/actions/actions";
+import { updateTask, deleteTask, startTask, stopTask } from "@/lib/actions/actions";
 import type { TaskWithTags, Project, Tag } from "@/types/database";
 
 interface TaskEditModalProps {
@@ -41,9 +41,11 @@ export function TaskEditModal({ task, projects, tags, onClose }: TaskEditModalPr
   const [energyLevel, setEnergyLevel] = useState<"high" | "medium" | "low" | null>(
     task.energy_level ?? null
   );
+  const [isLongTask, setIsLongTask] = useState(task.is_long_task ?? false);
   const [error, setError] = useState("");
   const [isPending, startTransition] = useTransition();
   const [isDeleting, startDeleteTransition] = useTransition();
+  const [isStarting, startStartTransition] = useTransition();
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   function toggleTag(id: string) {
@@ -74,6 +76,7 @@ export function TaskEditModal({ task, projects, tags, onClose }: TaskEditModalPr
         priority_level: Number(priority),
         tag_ids: selectedTags,
         energy_level: energyLevel,
+        is_long_task: isLongTask,
       });
       if (result?.error) {
         setError(result.error);
@@ -212,6 +215,47 @@ export function TaskEditModal({ task, projects, tags, onClose }: TaskEditModalPr
                 </button>
               ))}
             </div>
+          </div>
+
+          {/* Longa duração */}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsLongTask((v) => !v)}
+              className={[
+                "flex flex-1 items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors active:scale-[0.98]",
+                isLongTask
+                  ? "border-amber-600 bg-amber-600/20 text-amber-400"
+                  : "border-zinc-700 text-zinc-500 hover:border-zinc-600",
+              ].join(" ")}
+            >
+              <Timer className="h-4 w-4 flex-shrink-0" />
+              Longa duração
+            </button>
+
+            {isLongTask && (
+              task.is_in_progress ? (
+                <button
+                  type="button"
+                  disabled={isStarting}
+                  onClick={() => startStartTransition(async () => { await stopTask(task.id); onClose(); })}
+                  className="flex items-center gap-1.5 rounded-lg border border-zinc-600 bg-zinc-800 px-3 py-2 text-sm font-medium text-zinc-300 hover:border-zinc-500 transition-colors active:scale-[0.98]"
+                >
+                  <Square className="h-4 w-4" />
+                  Pausar
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isStarting}
+                  onClick={() => startStartTransition(async () => { await startTask(task.id); onClose(); })}
+                  className="flex items-center gap-1.5 rounded-lg border border-emerald-600 bg-emerald-600/20 px-3 py-2 text-sm font-medium text-emerald-400 hover:bg-emerald-600/30 transition-colors active:scale-[0.98]"
+                >
+                  <Play className="h-4 w-4" />
+                  Iniciar tarefa
+                </button>
+              )
+            )}
           </div>
 
           <div className="flex flex-col gap-2">

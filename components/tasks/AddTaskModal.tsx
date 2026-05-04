@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { X, RepeatIcon } from "lucide-react";
+import { X, RepeatIcon, Timer } from "lucide-react";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
@@ -23,6 +23,7 @@ export function AddTaskModal({ projects, tags, onClose, defaultDate, defaultProj
   const [execDate, setExecDate] = useState(defaultDate ?? "");
   const [execTime, setExecTime] = useState("");
   const [recurrence, setRecurrence] = useState<"none" | "daily" | "weekly" | "monthly">("none");
+  const [isLongTask, setIsLongTask] = useState(false);
   const [energyLevel, setEnergyLevel] = useState<"high" | "medium" | "low" | null>(null);
   const [projectId, setProjectId] = useState(defaultProjectId ?? "");
   const [priority, setPriority] = useState("4");
@@ -60,6 +61,7 @@ export function AddTaskModal({ projects, tags, onClose, defaultDate, defaultProj
         is_recurring: recurrence !== "none",
         recurrence_type: recurrence !== "none" ? recurrence as "daily" | "weekly" | "monthly" : undefined,
         energy_level: energyLevel,
+        is_long_task: isLongTask,
       });
       if (result?.error) {
         setError(result.error);
@@ -229,6 +231,22 @@ export function AddTaskModal({ projects, tags, onClose, defaultDate, defaultProj
               })}
             </div>
           </div>
+
+          {/* Longa duração */}
+          <button
+            type="button"
+            onClick={() => setIsLongTask((v) => !v)}
+            className={[
+              "flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors active:scale-[0.98] w-full",
+              isLongTask
+                ? "border-amber-600 bg-amber-600/20 text-amber-400"
+                : "border-zinc-700 text-zinc-500 hover:border-zinc-600",
+            ].join(" ")}
+          >
+            <Timer className="h-4 w-4 flex-shrink-0" />
+            <span>Tarefa de longa duração</span>
+            {isLongTask && <span className="ml-auto text-xs opacity-70">pode levar mais de um dia</span>}
+          </button>
 
           {recurrence !== "none" && execDate && (
             <p className="text-xs text-emerald-500/80 flex items-center gap-1.5">

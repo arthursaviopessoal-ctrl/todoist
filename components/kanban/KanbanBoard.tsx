@@ -2,7 +2,7 @@
 
 import { useState, useOptimistic, useTransition } from "react";
 import { DragDropContext, Droppable, type DropResult } from "@hello-pangea/dnd";
-import { Plus, SlidersHorizontal } from "lucide-react";
+import { Plus, SlidersHorizontal, Timer } from "lucide-react";
 import { TaskCard } from "./TaskCard";
 import { AddTaskModal } from "@/components/tasks/AddTaskModal";
 import { TaskEditModal } from "@/components/tasks/TaskEditModal";
@@ -121,8 +121,11 @@ export function KanbanBoard({ initialTasks, projects, tags }: KanbanBoardProps) 
     if (!result.destination) return;
   }
 
-  // Apply priority filter first, then group by tag, then sort within columns
-  const filteredTasks = filterByPriority(optimisticTasks, filter);
+  // Split in-progress tasks into their own lane; rest grouped by tag
+  const inProgressTasks = optimisticTasks.filter((t) => t.is_in_progress);
+  const regularTasks = optimisticTasks.filter((t) => !t.is_in_progress);
+
+  const filteredTasks = filterByPriority(regularTasks, filter);
   const groups = groupByTag(filteredTasks).map(([laneId, group]) => [
     laneId,
     { ...group, tasks: sortTasksInColumn(group.tasks, filter) },
@@ -205,6 +208,37 @@ export function KanbanBoard({ initialTasks, projects, tags }: KanbanBoardProps) 
         ) : (
           <DragDropContext onDragEnd={handleDragEnd}>
             <div className="flex gap-4 h-full min-h-[400px]">
+              {inProgressTasks.length > 0 && (
+                <div className="flex w-72 flex-shrink-0 flex-col rounded-xl border border-amber-700/50 bg-amber-950/20">
+                  <div className="flex items-center gap-2 border-b border-amber-700/50 px-3 py-2.5">
+                    <Timer className="h-3.5 w-3.5 text-amber-400 flex-shrink-0" />
+                    <span className="text-sm font-medium text-amber-400 truncate">Em execução</span>
+                    <span className="ml-auto text-xs text-amber-600 bg-amber-950 rounded-full px-1.5 py-0.5">
+                      {inProgressTasks.length}
+                    </span>
+                  </div>
+                  <Droppable droppableId="__in_progress__" isDropDisabled>
+                    {(provided) => (
+                      <div
+                        ref={provided.innerRef}
+                        {...provided.droppableProps}
+                        className="flex flex-1 flex-col gap-2 p-2 overflow-y-auto"
+                      >
+                        {inProgressTasks.map((task, idx) => (
+                          <TaskCard
+                            key={task.id}
+                            task={task}
+                            index={idx}
+                            onComplete={handleComplete}
+                            onEdit={setEditingTask}
+                          />
+                        ))}
+                        {provided.placeholder}
+                      </div>
+                    )}
+                  </Droppable>
+                </div>
+              )}
               {groups.map(([laneId, group]) => (
                 <div
                   key={laneId}

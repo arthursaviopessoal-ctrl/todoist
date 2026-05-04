@@ -1,7 +1,7 @@
 "use client";
 
 import { Draggable } from "@hello-pangea/dnd";
-import { CheckCircle2, Clock, Flag, AlertCircle } from "lucide-react";
+import { CheckCircle2, Clock, Flag, AlertCircle, Timer } from "lucide-react";
 import { TagBadge } from "@/components/ui/TagBadge";
 import type { TaskWithTags } from "@/types/database";
 
@@ -25,7 +25,7 @@ const priorityColors = {
 
 export function TaskCard({ task, index, onComplete, onEdit }: TaskCardProps) {
   const priorityColor = priorityColors[task.priority_level as keyof typeof priorityColors] ?? "#6b7280";
-  const isOverdue = !task.is_completed && task.execution_date &&
+  const isOverdue = !task.is_completed && !task.is_in_progress && task.execution_date &&
     task.execution_date.slice(0, 10) < todayBrazil();
 
   return (
@@ -61,6 +61,14 @@ export function TaskCard({ task, index, onComplete, onEdit }: TaskCardProps) {
             </button>
 
             <div className="flex-1 min-w-0 cursor-pointer" onClick={() => onEdit(task)}>
+              {task.is_in_progress && (
+                <div className="flex items-center gap-1 mb-1.5">
+                  <Timer className="h-3 w-3 text-amber-400 flex-shrink-0" />
+                  <span className="text-xs font-medium text-amber-400">
+                    Em execução{task.started_at ? ` · iniciada ${new Date(task.started_at + "T12:00:00").toLocaleDateString("pt-BR", { day: "numeric", month: "short" })}` : ""}
+                  </span>
+                </div>
+              )}
               {isOverdue && (
                 <div className="flex items-center gap-1 mb-1.5">
                   <AlertCircle className="h-3 w-3 text-red-400 flex-shrink-0" />

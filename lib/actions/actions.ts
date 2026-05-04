@@ -188,6 +188,7 @@ export async function createTask(formData: {
   is_recurring?: boolean;
   recurrence_type?: "daily" | "weekly" | "monthly";
   energy_level?: "high" | "medium" | "low" | null;
+  is_long_task?: boolean;
 }) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -205,6 +206,7 @@ export async function createTask(formData: {
     is_recurring: formData.is_recurring ?? false,
     recurrence_type: formData.is_recurring ? (formData.recurrence_type ?? null) : null,
     energy_level: formData.energy_level ?? null,
+    is_long_task: formData.is_long_task ?? false,
     user_id: user.id,
   };
 
@@ -226,6 +228,31 @@ export async function createTask(formData: {
   return { data: task };
 }
 
+export async function startTask(id: string) {
+  const supabase = await createClient();
+  const db = supabase as any;
+  const today = brazilDateStr();
+  const { error } = await db
+    .from("tasks")
+    .update({ is_in_progress: true, started_at: today })
+    .eq("id", id);
+  if (error) return { error: error.message };
+  revalidatePath("/dashboard", "layout");
+  return { success: true };
+}
+
+export async function stopTask(id: string) {
+  const supabase = await createClient();
+  const db = supabase as any;
+  const { error } = await db
+    .from("tasks")
+    .update({ is_in_progress: false, started_at: null })
+    .eq("id", id);
+  if (error) return { error: error.message };
+  revalidatePath("/dashboard", "layout");
+  return { success: true };
+}
+
 export async function updateTask(
   id: string,
   formData: {
@@ -237,6 +264,7 @@ export async function updateTask(
     priority_level?: number;
     tag_ids?: string[];
     energy_level?: "high" | "medium" | "low" | null;
+    is_long_task?: boolean;
   }
 ) {
   const supabase = await createClient();
@@ -253,6 +281,7 @@ export async function updateTask(
       project_id: formData.project_id ?? null,
       priority_level: formData.priority_level ?? 1,
       energy_level: formData.energy_level ?? null,
+      is_long_task: formData.is_long_task ?? false,
     })
     .eq("id", id);
 
@@ -292,7 +321,7 @@ export async function completeTask(id: string) {
 
   const { error } = await db
     .from("tasks")
-    .update({ is_completed: true })
+    .update({ is_completed: true, is_in_progress: false })
     .eq("id", id);
 
   if (error) return { error: error.message };
@@ -358,11 +387,11 @@ export async function getTodayTasks(): Promise<TaskWithTags[]> {
   const db = supabase as any;
   const end = brazilDateStr(1); // "YYYY-MM-DD" (tomorrow)
 
-  // Fetch tasks due today, overdue, or with no date — all pending
+  // Fetch: overdue + today + no-date + in-progress (regardless of date)
   const { data: tasks } = await db
     .from("tasks")
     .select(`*, project:projects(*), task_tags(tag:tags(*))`)
-    .or(`execution_date.is.null,execution_date.lt.${end}`)
+    .or(`execution_date.is.null,execution_date.lt.${end},is_in_progress.eq.true`)
     .eq("is_completed", false)
     .order("execution_date", { ascending: true, nullsFirst: false });
 

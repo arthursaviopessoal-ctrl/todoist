@@ -70,6 +70,9 @@ export interface Database {
           recurrence_parent_id: string | null;
           has_time: boolean;
           energy_level: "high" | "medium" | "low" | null;
+          is_long_task: boolean;
+          is_in_progress: boolean;
+          started_at: string | null;
           created_at: string;
         };
         Insert: {
@@ -86,6 +89,9 @@ export interface Database {
           recurrence_parent_id?: string | null;
           has_time?: boolean;
           energy_level?: "high" | "medium" | "low" | null;
+          is_long_task?: boolean;
+          is_in_progress?: boolean;
+          started_at?: string | null;
           created_at?: string;
         };
         Update: {
@@ -102,6 +108,9 @@ export interface Database {
           recurrence_parent_id?: string | null;
           has_time?: boolean;
           energy_level?: "high" | "medium" | "low" | null;
+          is_long_task?: boolean;
+          is_in_progress?: boolean;
+          started_at?: string | null;
           created_at?: string;
         };
       };
