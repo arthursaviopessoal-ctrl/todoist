@@ -494,6 +494,21 @@ export function HomeTab() {
         )}
       </div>
 
+      {/* Fatura do mês */}
+      {data.monthlyCardTotal > 0 && (
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-3 flex items-center justify-between">
+          <div>
+            <p className="text-xs text-zinc-500">Fatura total dos cartões — {monthLabel}</p>
+            <p className="text-2xl font-bold text-zinc-100 mt-0.5">{fmt(data.monthlyCardTotal)}</p>
+          </div>
+          <div className="text-right">
+            <p className="text-xs text-zinc-600">Contas fixas</p>
+            <p className="text-sm font-semibold text-zinc-400">{fmt(data.monthlyBillTotal)}</p>
+            <p className="text-xs text-zinc-700 mt-1">Total: {fmt(monthlyCost)}</p>
+          </div>
+        </div>
+      )}
+
       {/* Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <StatCard icon={TrendingDown} label={`Custo mensal — ${monthLabel}`} value={fmt(monthlyCost)}

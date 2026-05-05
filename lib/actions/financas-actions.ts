@@ -165,18 +165,25 @@ export async function updateCardPurchase(
   return { success: true };
 }
 
-/** Fix installment_amount for all purchases where it was incorrectly set to total_amount */
+/** Fix installment_amount for all purchases where it was incorrectly stored */
 export async function fixInstallmentAmounts(): Promise<{ fixed: number }> {
   const supabase = await createClient();
   const db = supabase as any;
-  const { data: purchases } = await db.from("card_purchases").select("id, total_amount, installments_count, installment_amount, is_installment");
+  const { data: purchases } = await db
+    .from("card_purchases")
+    .select("id, total_amount, installments_count, installment_amount, is_installment, is_recurring");
   if (!purchases) return { fixed: 0 };
 
   let fixed = 0;
   for (const p of purchases) {
-    const expectedAmount = Number(p.total_amount) / Math.max(Number(p.installments_count), 1);
+    let expectedAmount: number;
+    if (p.is_recurring) {
+      // Recurring purchases charge the full amount every month
+      expectedAmount = Number(p.total_amount);
+    } else {
+      expectedAmount = Number(p.total_amount) / Math.max(Number(p.installments_count), 1);
+    }
     const actualAmount = Number(p.installment_amount);
-    // If the difference is more than 1 cent, it was incorrectly set
     if (Math.abs(actualAmount - expectedAmount) > 0.01) {
       await db.from("card_purchases").update({ installment_amount: expectedAmount }).eq("id", p.id);
       fixed++;

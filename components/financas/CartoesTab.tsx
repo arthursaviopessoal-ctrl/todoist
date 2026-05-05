@@ -8,6 +8,7 @@ const INPUT_CLS = "w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-
 import {
   getCreditCardWithPurchases,
   getCardOutstandingBalance,
+  getCardMonthTotal,
   createCreditCard,
   deleteCreditCard,
   createCardPurchase,
@@ -214,7 +215,8 @@ function PurchaseForm({
 
   const totalNum = form.total_amount === "" ? 0 : form.total_amount;
   const count = form.is_installment ? Math.max(parseInt(form.installments_count) || 1, 1) : 1;
-  const installmentAmount = totalNum / count;
+  // Recurring: full amount charged every month. Installment: divided by count.
+  const installmentAmount = form.is_recurring ? totalNum : totalNum / count;
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -403,7 +405,12 @@ function CardDetail({
       </div>
 
       <div className="flex items-center justify-between mb-3">
-        <h4 className="text-sm font-medium text-zinc-300 capitalize">{monthName}</h4>
+        <div>
+          <h4 className="text-sm font-medium text-zinc-300 capitalize">{monthName}</h4>
+          <p className="text-xs text-zinc-500 mt-0.5">
+            Fatura do mês: <span className="font-semibold text-zinc-200">{fmt(card.purchases.reduce((s, p) => s + Number(p.installment_amount), 0))}</span>
+          </p>
+        </div>
         <button
           onClick={() => setShowPurchaseForm(true)}
           className="flex items-center gap-1.5 rounded-lg border border-emerald-700 bg-emerald-600/20 px-3 py-1.5 text-xs font-medium text-emerald-400 hover:bg-emerald-600/30 transition-colors"
@@ -536,44 +543,54 @@ export function CartoesTab({ cards }: { cards: CreditCardType[] }) {
   const [selectedCard, setSelectedCard] = useState<CreditCardWithPurchases | null>(null);
   const [selectedOutstanding, setSelectedOutstanding] = useState(0);
   const [outstandingMap, setOutstandingMap] = useState<Record<string, number>>({});
+  const [monthTotalMap, setMonthTotalMap] = useState<Record<string, number>>({});
   const [showForm, setShowForm] = useState(false);
   const [localCards, setLocalCards] = useState(cards);
   const [categories, setCategories] = useState<UserCategory[]>([]);
   const [, startTransition] = useTransition();
 
-  // Load outstanding balances for all cards
-  function loadOutstandingBalances(cardList: CreditCardType[]) {
+  function loadCardMaps(cardList: CreditCardType[], m: number, y: number) {
     startTransition(async () => {
-      const map: Record<string, number> = {};
+      const outstanding: Record<string, number> = {};
+      const monthTotals: Record<string, number> = {};
       for (const c of cardList) {
-        map[c.id] = await getCardOutstandingBalance(c.id);
+        [outstanding[c.id], monthTotals[c.id]] = await Promise.all([
+          getCardOutstandingBalance(c.id),
+          getCardMonthTotal(c.id, m, y),
+        ]);
       }
-      setOutstandingMap(map);
+      setOutstandingMap(outstanding);
+      setMonthTotalMap(monthTotals);
     });
   }
 
   // Initial load + fix any incorrectly stored installment_amount values
   useEffect(() => {
-    fixInstallmentAmounts().then(() => loadOutstandingBalances(cards));
+    fixInstallmentAmounts().then(() => loadCardMaps(cards, month, year));
     getAllCategories().then(setCategories);
   }, []);
 
   function navigateMonth(dir: 1 | -1) {
     const d = new Date(year, month - 1 + dir, 1);
-    setMonth(d.getMonth() + 1);
-    setYear(d.getFullYear());
-    if (selectedCard) loadCard(selectedCard.id, d.getMonth() + 1, d.getFullYear());
+    const m = d.getMonth() + 1;
+    const y = d.getFullYear();
+    setMonth(m);
+    setYear(y);
+    loadCardMaps(localCards, m, y);
+    if (selectedCard) loadCard(selectedCard.id, m, y);
   }
 
   function loadCard(id: string, m = month, y = year) {
     startTransition(async () => {
-      const [data, outstanding] = await Promise.all([
+      const [data, outstanding, monthTotal] = await Promise.all([
         getCreditCardWithPurchases(id, m, y),
         getCardOutstandingBalance(id),
+        getCardMonthTotal(id, m, y),
       ]);
       if (data) setSelectedCard(data);
       setSelectedOutstanding(outstanding);
       setOutstandingMap((prev) => ({ ...prev, [id]: outstanding }));
+      setMonthTotalMap((prev) => ({ ...prev, [id]: monthTotal }));
     });
   }
 
@@ -582,7 +599,7 @@ export function CartoesTab({ cards }: { cards: CreditCardType[] }) {
       const { getCreditCards } = await import("@/lib/actions/financas-actions");
       const data = await getCreditCards();
       setLocalCards(data);
-      loadOutstandingBalances(data);
+      loadCardMaps(data, month, year);
     });
   }
 
@@ -629,6 +646,7 @@ export function CartoesTab({ cards }: { cards: CreditCardType[] }) {
             key={card.id}
             card={card}
             outstanding={outstandingMap[card.id] ?? 0}
+            monthTotal={monthTotalMap[card.id] ?? 0}
             onSelect={() => loadCard(card.id)}
             onDelete={() => handleDeleteCard(card.id)}
           />
@@ -656,11 +674,13 @@ export function CartoesTab({ cards }: { cards: CreditCardType[] }) {
 function CardListItem({
   card,
   outstanding,
+  monthTotal,
   onSelect,
   onDelete,
 }: {
   card: CreditCardType;
   outstanding: number;
+  monthTotal: number;
   onSelect: () => void;
   onDelete: () => void;
 }) {
@@ -691,9 +711,14 @@ function CardListItem({
         <span className="text-zinc-500">{fmt(available)} disponível</span>
         <span className="text-zinc-600">{usedPercent.toFixed(0)}%</span>
       </div>
-      <p className="text-xs text-zinc-700">
-        Vence dia {card.due_day} · Melhor até dia {card.best_purchase_day}
-      </p>
+      <div className="flex items-center justify-between mt-2">
+        <p className="text-xs text-zinc-700">
+          Vence dia {card.due_day} · Melhor até dia {card.best_purchase_day}
+        </p>
+        <span className="text-xs font-semibold" style={{ color: monthTotal > 0 ? card.color : "#52525b" }}>
+          {monthTotal > 0 ? `Fatura: ${fmt(monthTotal)}` : "Sem fatura"}
+        </span>
+      </div>
 
       {confirm ? (
         <div
