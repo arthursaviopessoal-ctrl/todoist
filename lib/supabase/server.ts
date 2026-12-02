@@ -1,28 +1,32 @@
-import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { createDbClient, type SessionStore } from "@/lib/db/client";
+import { userExecutor, ownerExecutor } from "@/lib/db/neon";
+import {
+  SESSION_COOKIE,
+  createSessionToken,
+  readSessionToken,
+  sessionCookieOptions,
+} from "@/lib/auth/session";
 
+/**
+ * Antes era o cliente da Supabase. Agora usa o banco Neon + login próprio,
+ * mantendo a mesma interface para não precisar mudar o resto do app.
+ */
 export async function createClient() {
   const cookieStore = await cookies();
+  const user = await readSessionToken(cookieStore.get(SESSION_COOKIE)?.value);
 
-  return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll();
-        },
-        setAll(cookiesToSet) {
-          try {
-            cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options)
-            );
-          } catch {
-            // Called from a Server Component — cookies can be read but not set.
-            // Middleware handles session refresh instead.
-          }
-        },
-      },
-    }
-  );
+  const session: SessionStore = {
+    user,
+    async setUser(u) {
+      session.user = u;
+      cookieStore.set(SESSION_COOKIE, await createSessionToken(u), sessionCookieOptions);
+    },
+    async clear() {
+      session.user = null;
+      cookieStore.delete(SESSION_COOKIE);
+    },
+  };
+
+  return createDbClient({ session, userExec: userExecutor, ownerExec: ownerExecutor });
 }

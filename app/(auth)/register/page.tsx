@@ -24,7 +24,10 @@ export default function RegisterPage() {
         setError(result.error);
       } else {
         setSuccess(true);
-        setTimeout(() => router.push("/auth/login"), 2000);
+        setTimeout(() => {
+          router.push("/dashboard");
+          router.refresh();
+        }, 1200);
       }
     });
   }
@@ -35,7 +38,7 @@ export default function RegisterPage() {
         <div className="mb-3 text-3xl">✓</div>
         <h2 className="text-lg font-semibold text-emerald-300">Conta criada!</h2>
         <p className="mt-1 text-sm text-zinc-400">
-          Verifique seu email para confirmar o cadastro.
+          Entrando...
         </p>
       </div>
     );
