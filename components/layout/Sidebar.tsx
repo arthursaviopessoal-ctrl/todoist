@@ -5,7 +5,6 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   CalendarDays,
-  BarChart2,
   FolderKanban,
   LogOut,
   Plus,
@@ -13,11 +12,8 @@ import {
   X,
   GripVertical,
   Inbox,
-  Target,
   Repeat2,
   Home,
-  List,
-  Wallet,
 } from "lucide-react";
 import { useState, useTransition, useEffect } from "react";
 import { DragDropContext, Droppable, Draggable, type DropResult } from "@hello-pangea/dnd";
@@ -36,12 +32,7 @@ const navItems = [
   { href: "/dashboard", icon: LayoutDashboard, label: "Hoje" },
   { href: "/inbox", icon: Inbox, label: "Caixa de entrada" },
   { href: "/week", icon: CalendarDays, label: "Esta semana" },
-  { href: "/agenda", icon: CalendarDays, label: "Agenda" },
   { href: "/habitos", icon: Repeat2, label: "Hábitos" },
-  { href: "/metas", icon: Target, label: "Metas" },
-  { href: "/listas", icon: List, label: "Listas" },
-  { href: "/financas", icon: Wallet, label: "Finanças" },
-  { href: "/analytics", icon: BarChart2, label: "Análises" },
 ];
 
 const PROJECT_COLORS = [
